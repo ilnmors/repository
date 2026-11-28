@@ -1,5 +1,8 @@
 {% set vfio_devices = (hardwares['vmm']['gpu'] | dict2items) + (hardwares['vmm']['audio'] | default({}) | dict2items) %}
-options vfio-pci ids={{ vfio_devices | map(attribute='value.id') | reject('equalto', none) | join(',') }}
+# The RX 7900 XT's PSP does not survive an idle D3hot: a wear-rebooted host left the GPU suspended, the guest's
+# amdgpu resumed instead of initialising and failed to reload the PSP firmware (2026-11-28). Keep the devices in
+# D0 while no VM uses them; inside a running guest amdgpu's own runtime PM still saves power.
+options vfio-pci ids={{ vfio_devices | map(attribute='value.id') | reject('equalto', none) | join(',') }} disable_idle_d3=1
 {% for driver in vfio_devices | map(attribute='value.driver') | select | unique %}
 softdep {{ driver }} pre: vfio-pci
 {% endfor %}
