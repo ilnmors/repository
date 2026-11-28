@@ -962,8 +962,9 @@ services:
           # Quartermaster model ids. Empty values disable RAG embedding and image generation.
           ai:
             # Only these appear in the model picker; the first is the default. Clients use the first as the fast model
-            # and the last for harder work: since 2026-11-28 Gemma 4 26B-A4B is the only chat model.
-            chat_models: ["gemma4-26b-a4b"]
+            # and the last for harder work. Since 2026-11-28 the agent/tool model is Qwen3.8-27B; Gemma 4 26B-A4B
+            # stays configured for long-context prose and Flash-Next (IQ2_XS) is retired, neither in the picker.
+            chat_models: ["qwen3.8-27b"]
             embedding_model: "bge-m3"
             image_model: "qwen-image-2.1"
             image_edit_model: "qwen-image-2.1"
