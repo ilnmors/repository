@@ -19,23 +19,32 @@ qwen2.5-coder-1.5b:
   - role: "model"
     url: "https://huggingface.co/mradermacher/Qwen2.5-Coder-1.5B-i1-GGUF/resolve/main/Qwen2.5-Coder-1.5B.i1-Q5_K_M.gguf"
 
-# Qwen3.8-Flash-Next, ISTA-DASLab GSQ-RCO IQ3_XXS, served by Strata. Shard 1 holds the weights (47 GB: attention
-# and shared parts in VRAM, the experts in RAM); shard 2 is the 28.8 GB n-gram table, read from disk. Strata copies
-# the experts into a 43 GB pack in HOME (built in about two minutes).
-# IQ3_XXS since 2026-11-24 with Strata 0.2.20 and DFlash2 (direct PLE I/O): 42 t/s median against 65-68 for IQ2_XS,
-# chosen for its quality. The IQ2_XS files are kept in DATA.
-qwen3.8-flash-next:
+# Qwen3.8-Flash-Next, ISTA-DASLab GSQ-RCO IQ3_XXS, served by Strata. Retired 2026-11-28 (Gemma 4 26B-A4B replaces
+# it): the files stay in DATA only, not synced to HOME. Shard 1 holds the weights (47 GB: attention and shared parts
+# in VRAM, the experts in RAM); shard 2 is the 28.8 GB n-gram table, read from disk. Strata copies the experts into
+# a 43 GB pack in HOME (built in about two minutes). Uncomment and re-declare in services.yaml to serve it again.
+# qwen3.8-flash-next:
+#   - role: "model"
+#     url: "https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF/resolve/main/IQ3_XXS/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf"
+#   - role: "ngram"
+#     url: "https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF/resolve/main/IQ3_XXS/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf"
+#   - role: "mmproj"
+#     url: "https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF/resolve/main/mmproj-Qwen3.8-Flash-Next-BF16.gguf"
+#   # Refusal direction (480 KB control vector, from huihui-ai's abliterated weights) that Strata projects out of
+#   # layers 4-44 while it runs: the uncensored model on the unchanged ISTA weights. Pinned to the revision whose
+#   # SHA256SUMS lists 59f9ae8b...; a request with "experimental_speed_projection": false runs the original model.
+#   - role: "cvec"
+#     url: "https://huggingface.co/alesha-pro/Qwen3.8-Flash-Next-abliterated-GSQ-RCO-Strata-GGUF/resolve/d4af3be5701549435e0770d625f79dd2def1358f/Huihui-Qwen3.8-Flash-Next-refusal-direction-r.gguf"
+
+# Gemma 4 26B-A4B (128 experts, 8 active) uncensored: mradermacher's static Q4_K_M of coder3101/gemma-4-26B-A4B-it-heretic,
+# 16.9 GB, SHA256 b8b76e72...; image input through unmodified unsloth mmproj-BF16 (1.2 GB, SHA256 41926ed5...).
+# Served by llama-server with the slot-KV save/restore wrapper (build/gemma-kv-wrapper.sh), 96K context: measured
+# 2026-11-28 on the RX 7900 XT (q8_0 KV): 26K 95.6 t/s, 58K 82, 92K 69.6 (cold TTFT 92 s, KV restore 0.4-0.9 s).
+gemma4-26b-a4b:
   - role: "model"
-    url: "https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF/resolve/main/IQ3_XXS/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf"
-  - role: "ngram"
-    url: "https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF/resolve/main/IQ3_XXS/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf"
+    url: "https://huggingface.co/mradermacher/gemma-4-26B-A4B-it-heretic-GGUF/resolve/main/gemma-4-26B-A4B-it-heretic.Q4_K_M.gguf"
   - role: "mmproj"
-    url: "https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF/resolve/main/mmproj-Qwen3.8-Flash-Next-BF16.gguf"
-  # Refusal direction (480 KB control vector, from huihui-ai's abliterated weights) that Strata projects out of
-  # layers 4-44 while it runs: the uncensored model on the unchanged ISTA weights. Pinned to the revision whose
-  # SHA256SUMS lists 59f9ae8b...; a request with "experimental_speed_projection": false runs the original model.
-  - role: "cvec"
-    url: "https://huggingface.co/alesha-pro/Qwen3.8-Flash-Next-abliterated-GSQ-RCO-Strata-GGUF/resolve/d4af3be5701549435e0770d625f79dd2def1358f/Huihui-Qwen3.8-Flash-Next-refusal-direction-r.gguf"
+    url: "https://huggingface.co/unsloth/gemma-4-26B-A4B-it-GGUF/resolve/main/mmproj-BF16.gguf"
 
 # Image generation (2026-11-22): Moody Pro Mix Collector's Edition (catlover1937, Civitai model 620406, version
 # 3161628), an uncensored Z-Image Turbo finetune. Civitai needs an account key and the author forbids redistribution,

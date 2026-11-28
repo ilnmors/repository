@@ -71,7 +71,9 @@ COPY --from=sd-server /out /opt/quartermaster/backends/bin/sd-server/{{ sd_tag }
 # Same path as in the Strata image: its saved run settings name engine files under /opt/strata/components.
 COPY --from=strata /opt/strata /opt/strata
 COPY qm-entrypoint.sh /usr/local/bin/qm-entrypoint.sh
-RUN chmod 0755 /usr/local/bin/qm-entrypoint.sh && mkdir -p /data/config /data/models
+# Slot-KV save/restore glue for the gemma4-26b-a4b entry (config.yaml.j2 passes ${llama} as its first argument).
+COPY kv-wrapper.sh /usr/local/bin/kv-wrapper.sh
+RUN chmod 0755 /usr/local/bin/qm-entrypoint.sh /usr/local/bin/kv-wrapper.sh && mkdir -p /data/config /data/models
 WORKDIR /data
 ENTRYPOINT ["/usr/local/bin/qm-entrypoint.sh"]
 CMD ["-generate", "/data/config/quartermaster-generate.yaml", "-config", "/data/config/config.yaml", "-listen", "0.0.0.0:8080", "-admin-open"]

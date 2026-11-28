@@ -24,46 +24,72 @@ macros:
     --listen-ip 127.0.0.1 --listen-port ${PORT}
 
 models:
-  # Strata (HIP) on the RX 7900 XT: the hot experts stay in VRAM, the rest are pinned in RAM and the n-gram table
-  # is read from disk. Settings measured 2026-11-20/21 (docs/services/quartermaster): the tuned preset (tuned at 32k),
-  # a 64k context for the coding clients,
-  # the DFlash2 drafter, ten expert workers and an expert profile it keeps learning. Presets and profiles live in
-  # /data/strata (DATA), packs and the drafter in /data/strata/Strata-data (HOME); a new quant builds its pack first.
-  qwen3.8-flash-next:
-    env:
-      - "STRATA_ALLOWED_HOSTS=host.containers.internal,{{ services['containers']['quartermaster']['units']['main']['domain']['internal'] }}.{{ site['domain']['internal'] }}"
-      - "STRATA_COMPONENTS_DIR=/opt/strata/components"
-      - "STRATA_INSTALL_DIR=/data/strata/install"
-      - "XDG_STATE_HOME=/data/strata/state"
-      - "XDG_CONFIG_HOME=/data/strata/config"
-      - "HOME=/data/strata/home"
-      - "STRATA_IN_DOCKER=1"
-      - "PYTHONNOUSERSITE=1"
-      - "LANG=C.UTF-8"
-      - "MODEL_PATH={{ qm['qwen3.8-flash-next']['model'] | dirname }}"
-      - "FAMILY=qwen"
-      - "MODEL=IQ3_XXS"
-      - "PRESET=iq3"
-      - "CONTEXT=64k"
-      - "VISION=cpu"
-      - "DRAFTING=dflash2"
-      # The refusal-direction projection (models.yaml, role cvec) goes straight to the engine: strata launch keeps
-      # setup's own experimental-speed-projection switch off for this family, and --set options are added after it.
-      - "STRATA_SET=pool-workers=10 STRATA_RESIDENT_PIN=1 expert-profile=/data/strata/profile-iq3.bin expert-profile-save=/data/strata/profile-iq3.bin expert-profile-save-every=1 control-vector-scaled={{ qm['qwen3.8-flash-next']['cvec'] }}:1.0 control-vector-layer-range=4-44 cvec-mode=project cvec-dir=per-layer"
+  # Qwen3.8-Flash-Next (Strata, HIP) retired 2026-11-28: Gemma 4 26B-A4B replaces it. Model files stay in DATA only
+  # (see models.yaml); uncomment this block and re-declare the model in models.yaml and services.yaml to serve it again.
+  {% raw %}
+  # qwen3.8-flash-next:
+  #   env:
+  #     - "STRATA_ALLOWED_HOSTS=host.containers.internal,{{ services['containers']['quartermaster']['units']['main']['domain']['internal'] }}.{{ site['domain']['internal'] }}"
+  #     - "STRATA_COMPONENTS_DIR=/opt/strata/components"
+  #     - "STRATA_INSTALL_DIR=/data/strata/install"
+  #     - "XDG_STATE_HOME=/data/strata/state"
+  #     - "XDG_CONFIG_HOME=/data/strata/config"
+  #     - "HOME=/data/strata/home"
+  #     - "STRATA_IN_DOCKER=1"
+  #     - "PYTHONNOUSERSITE=1"
+  #     - "LANG=C.UTF-8"
+  #     - "MODEL_PATH={{ qm['qwen3.8-flash-next']['model'] | dirname }}"
+  #     - "FAMILY=qwen"
+  #     - "MODEL=IQ3_XXS"
+  #     - "PRESET=iq3"
+  #     - "CONTEXT=64k"
+  #     - "VISION=cpu"
+  #     - "DRAFTING=dflash2"
+  #     # The refusal-direction projection (models.yaml, role cvec) goes straight to the engine: strata launch keeps
+  #     # setup's own experimental-speed-projection switch off for this family, and --set options are added after it.
+  #     - "STRATA_SET=pool-workers=10 STRATA_RESIDENT_PIN=1 expert-profile=/data/strata/profile-iq3.bin expert-profile-save=/data/strata/profile-iq3.bin expert-profile-save-every=1 control-vector-scaled={{ qm['qwen3.8-flash-next']['cvec'] }}:1.0 control-vector-layer-range=4-44 cvec-mode=project cvec-dir=per-layer"
+  #   cmd: >-
+  #     env PORT=${PORT} /opt/strata/entrypoint.sh
+  #   proxy: "http://127.0.0.1:${PORT}"
+  #   # Healthy once a model is loaded; loading takes minutes (hours when the packs are built the first time).
+  #   checkEndpoint: "/v1/models"
+  #   # Fewer Chinese words in Korean answers: every request gets logit_bias -3 on the tokens that contain a Han
+  #   # character or a UTF-8 lead byte E4-E9 (templates/quartermaster/han-token-ids.json, built from this model's
+  #   # tokenizer; rebuild it for another model). Hangul is not touched. Tested 2026-11-22 on IQ2_XS: Korean answers
+  #   # with Han 9/30 -> 0/30, prompts that ask for Han (hanja, Chinese, code strings) still get it (-5 starts to
+  #   # break that), speed unchanged. A client's own logit_bias is replaced.
+  #   filters:
+  #     setParams:
+  #       logit_bias: {{ dict(han_ids | map('string') | zip([-3] * (han_ids | length))) | to_json }}
+  {% endraw %}
+  # Gemma 4 26B-A4B heretic Q4_K_M on the RX 7900 XT (18.7 GiB VRAM with the 96K KV window). It shares the dGPU with
+  # image/video generation (dgpu group swaps them). build/kv-wrapper.sh saves the slot KV to /data/cache/kv
+  # after every turn and restores it when the server starts, so a swap or restart returns with the conversation in
+  # 0.3-1.5 s instead of re-prefilling (92 s at 92K). Measured 2026-11-28 (q8_0 KV, Vulkan1): 26K 95.6 t/s, 58K 82,
+  # 92K 69.6, 1.2 GiB VRAM spare at 96K. Image input goes through the mmproj on the same GPU.
+  # Sampling follows the model card (gemma.ai/models/gemma-4/model-card: temperature=1.0, top_p=0.95, top_k=64;
+  # the card lists no min_p, so it is off). The llama.cpp defaults (temp 0.8, top_k 40, min_p 0.05) are narrower
+  # and Gemma 4 degrades at lower temperatures. Anti-loop DRY stays on because llama.cpp leaves repeat-penalty at
+  # 1.00 and DRY at 0.0; allowed_length 1 also covers one-token loops such as a repeating "</br>" (2026-11-28: a
+  # 2-token window let it through). A repeat penalty was measured redundant and 14% slower; it stays off.
+  # No '#' or other non-flag text inside cmd: quartermaster runs it without a shell and passes every word on.
+  gemma4-26b-a4b:
     cmd: >-
-      env PORT=${PORT} /opt/strata/entrypoint.sh
-    proxy: "http://127.0.0.1:${PORT}"
-    # Healthy once a model is loaded; loading takes minutes (hours when the packs are built the first time).
+      env PORT=${PORT} /usr/local/bin/kv-wrapper.sh ${llama}
+      --device Vulkan1
+      --model {{ qm['gemma4-26b-a4b']['model'] }}
+      --mmproj {{ qm['gemma4-26b-a4b']['mmproj'] }}
+      --ctx-size 98304 --parallel 1
+      --alias gemma4-26b-a4b
+      --temp 1.0 --top-k 64 --top-p 0.95 --min-p 0.0
+      --dry-multiplier 0.8 --dry-base 1.75 --dry-allowed-length 1 --dry-penalty-last-n 64
     checkEndpoint: "/v1/models"
-    # Fewer Chinese words in Korean answers: every request gets logit_bias -3 on the tokens that contain a Han character
-    # or a UTF-8 lead byte E4-E9 (templates/quartermaster/han-token-ids.json, built from this model's tokenizer; rebuild it
-    # for another model). Hangul is not touched. Tested 2026-11-22 on IQ2_XS: Korean answers with Han 9/30 -> 0/30,
-    # prompts that ask for Han (hanja, Chinese, code strings) still get it (-5 starts to break that), speed unchanged.
-    # A client's own logit_bias is replaced.
-{% set han_ids = lookup('ansible.builtin.file', role_path ~ '/templates/quartermaster/han-token-ids.json') | from_json %}
+    # Thinking model: the budget must cover reasoning + answer. 8192 was consumed entirely by one reasoning loop
+    # (2026-11-28, empty answer). With DRY on, 16384 leaves room for long answers and bounds a pathological turn
+    # to about 3.5 minutes at ~75 t/s. setParams replaces a client's own max_tokens; generation stops at EOS.
     filters:
       setParams:
-        logit_bias: {{ dict(han_ids | map('string') | zip([-3] * (han_ids | length))) | to_json }}
+        max_tokens: 16384
   bge-m3:
     cmd: >-
       ${llama} --device Vulkan0
@@ -167,7 +193,7 @@ routing:
           exclusive: false
           persistent: false
           members:
-            - "qwen3.8-flash-next"
+            - "gemma4-26b-a4b"
             - "qwen-image-2.1"
             - "wan2.2-enhanced-i2v"
 #           - "moody-krea2-mix"
@@ -178,4 +204,4 @@ hooks:
     preload:
       - "bge-m3"
       - "qwen2.5-coder-1.5b"
-      - "qwen3.8-flash-next"
+      - "gemma4-26b-a4b"
