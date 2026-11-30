@@ -31,8 +31,8 @@ models:
   # No '#' or non-flag text inside cmd: quartermaster runs it without a shell.
   # NVFP4 tuning: force flash attention. 64K window with a q8_0 KV cache (since 2026-11-30, was 32K f16): only 17 of
   # the 65 layers keep a KV cache (every 4th layer is full attention, plus the MTP layer; 4 KV heads x 256), so a token
-  # costs 68 KiB in f16 and 36 KiB in q8_0. Computed, not measured yet: 32K f16 used 20.54 of 21.46 GB of VRAM, about
-  # 18.3 GB without the KV, so 64K q8_0 needs about 20.7 GB; 64K f16 (22.8 GB) and 92K q8_0 (21.7 GB) do not fit.
+  # costs 68 KiB in f16 and 36 KiB in q8_0. 32K f16 used 20.54 of 21.46 GB of VRAM; 64K q8_0 measured 19.6-20.2 GB
+  # (2026-11-30); 64K f16 (22.8 GB) and 92K q8_0 (21.7 GB) do not fit by the same arithmetic.
   # No '#' inside cmd: quartermaster runs it without a shell.
   qwen3.8-27b:
     cmd: >-
@@ -47,9 +47,17 @@ models:
       --flash-attn on --cache-type-k q8_0 --cache-type-v q8_0
     checkEndpoint: "/v1/models"
     # Thinking model: cap the answer so the window leaves room for the prompt; setParams replaces client values.
+    # Fewer Chinese and Japanese words in Korean answers (since 2026-11-30): logit_bias -3 on the 55,659 tokens with a
+    # Han character or a UTF-8 lead byte E4-E9 (han-token-ids.json) and the 3,560 pure-kana tokens (kana-token-ids.json),
+    # both built from this tokenizer (identical to Flash-Next's). A/B on 80 Korean answers with thinking off: unjustified
+    # Han 13 -> 0, kana 1 -> 0, hanja requests 10/10 -> 8/10, decode speed unchanged (37.3 vs 38.0 t/s). A client's own
+    # logit_bias is replaced.
+{% set qwen27b_bias_ids = (lookup('ansible.builtin.file', role_path ~ '/templates/quartermaster/han-token-ids.json') | from_json)
+                        + (lookup('ansible.builtin.file', role_path ~ '/templates/quartermaster/kana-token-ids.json') | from_json) %}
     filters:
       setParams:
         max_tokens: 8192
+        logit_bias: {{ dict(qwen27b_bias_ids | map('string') | zip([-3] * (qwen27b_bias_ids | length))) | to_json }}
   # Qwen3.8-Flash-Next is declared but not served (2026-11-30); the agent model is qwen3.8-27b above. To serve the
   # UD-IQ4_XS build, uncomment this block and its entry in models.yaml, and add it to chat_models in services.yaml.
 {% raw %}
