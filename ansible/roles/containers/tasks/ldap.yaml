@@ -152,7 +152,7 @@
 
 - name: Wait for the ldap server
   ansible.builtin.uri:
-    url: "http://127.0.0.1:{{ services['containers']['ldap']['units']['main']['ports']['http']['int'] }}/health"
+    url: "http://{{ services['containers']['ldap']['units']['main']['domain']['internal'] }}.{{ site['domain']['internal'] }}:{{ services['containers']['ldap']['units']['main']['ports']['http']['int'] }}/health"
     status_code: 200
     use_proxy: false
   until: containers_ldap_ready['status'] | default(0) == 200

@@ -52,10 +52,10 @@ Secret=CADDY_CROWDSEC_KEY,target=/run/secrets/CADDY_CROWDSEC_KEY
 [Service]
 {% if containers_caddy_static_tls %}
 {% for service in containers_caddy_services %}
-ExecStartPre=/usr/bin/nc -zv -w 5 127.0.0.1 {{ service['ports']['http']['int'] }}
+ExecStartPre=/usr/bin/nc -zv {{ service['domain']['internal'] }}.{{ site['domain']['internal'] }} {{ service['ports']['http']['int'] }}
 {% endfor %}
 {% else %}
-ExecStartPre=/usr/bin/nc -zv -w 5 {{ services['containers']['step-ca']['units']['main']['domain']['internal'] }}.{{ site['domain']['internal'] }} {{ services['containers']['step-ca']['units']['main']['ports']['https']['int'] if target_host in services['containers']['step-ca']['units']['main']['hosts'] else services['containers']['step-ca']['units']['main']['ports']['https']['ext'] }}
+ExecStartPre=/usr/bin/nc -zv {{ services['containers']['step-ca']['units']['main']['domain']['internal'] }}.{{ site['domain']['internal'] }} {{ services['containers']['step-ca']['units']['main']['ports']['https']['int'] if target_host in services['containers']['step-ca']['units']['main']['hosts'] else services['containers']['step-ca']['units']['main']['ports']['https']['ext'] }}
 {% endif %}
 Restart=always
 RestartSec=60s

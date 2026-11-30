@@ -60,6 +60,8 @@ Environment="STORAGE_URL=https://{{ services['containers']['rustfs']['units']['m
 Secret=BOOKSTACK_S3_SECRET_KEY,type=env,target=STORAGE_S3_SECRET
 
 [Service]
+ExecStartPre=/usr/bin/nc -zv {{ services['containers']['rustfs']['units']['main']['domain']['public'] }}.{{ site['domain']['public'] }} {{ services['containers']['caddy']['units']['main']['ports']['https']['ext'] }}
+ExecStartPre=/usr/bin/nc -zv {{ services['containers']['authelia']['units']['main']['domain']['public'] }}.{{ site['domain']['public'] }} {{ services['containers']['caddy']['units']['main']['ports']['https']['ext'] }}
 ExecStartPre=/usr/bin/nc -zv {{ services['containers']['mariadb']['units']['main']['domain']['internal'] }}.{{ site['domain']['internal'] }} {{ services['containers']['mariadb']['units']['main']['ports']['tcp']['int'] }}
 Restart=always
 RestartSec=60s

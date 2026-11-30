@@ -57,6 +57,8 @@ Secret=READUR_OIDC_CLIENT_SECRET,type=env,target=OIDC_CLIENT_SECRET
 Environment="RUST_LOG=warn"
 
 [Service]
+ExecStartPre=/usr/bin/nc -zv {{ services['containers']['rustfs']['units']['main']['domain']['public'] }}.{{ site['domain']['public'] }} {{ services['containers']['caddy']['units']['main']['ports']['https']['ext'] }}
+ExecStartPre=/usr/bin/nc -zv {{ services['containers']['authelia']['units']['main']['domain']['public'] }}.{{ site['domain']['public'] }} {{ services['containers']['caddy']['units']['main']['ports']['https']['ext'] }}
 ExecStartPre=/usr/bin/nc -zv {{ services['containers']['postgresql']['units']['main']['domain']['internal'] }}.{{ site['domain']['internal'] }} {{ services['containers']['postgresql']['units']['main']['ports']['tcp']['int'] }}
 Restart=always
 RestartSec=10s

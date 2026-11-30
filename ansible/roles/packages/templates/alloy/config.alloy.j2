@@ -91,7 +91,7 @@ prometheus.scrape "crowdsec" {
 
 prometheus.scrape "x509_exporter" {
     targets = [{
-        "__address__" = "127.0.0.1:{{ services['containers']['x509-exporter']['units']['main']['ports']['http']['int'] }}",
+        "__address__" = "{{ target_host }}.{{ site['domain']['internal'] }}:{{ services['containers']['x509-exporter']['units']['main']['ports']['http']['int'] }}",
         "job"         = "x509-exporter",
     }]
     forward_to = [prometheus.relabel.metrics.receiver]

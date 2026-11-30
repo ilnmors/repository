@@ -186,6 +186,8 @@ Secret=OPEN_WEBUI_S3_SECRET_KEY,type=env,target=S3_SECRET_ACCESS_KEY
 
 
 [Service]
+ExecStartPre=/usr/bin/nc -zv {{ services['containers']['rustfs']['units']['main']['domain']['public'] }}.{{ site['domain']['public'] }} {{ services['containers']['caddy']['units']['main']['ports']['https']['ext'] }}
+ExecStartPre=/usr/bin/nc -zv {{ services['containers']['authelia']['units']['main']['domain']['public'] }}.{{ site['domain']['public'] }} {{ services['containers']['caddy']['units']['main']['ports']['https']['ext'] }}
 MemoryKSM=yes
 ExecStartPre=/usr/bin/nc -zv {{ services['containers']['postgresql']['units']['main']['domain']['internal'] }}.{{ site['domain']['internal'] }} {{ services['containers']['postgresql']['units']['main']['ports']['tcp']['int'] }}
 {% if services['containers']['openwebui']['units']['main']['ai']['video_model'] | default('') | length > 0 %}

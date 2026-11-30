@@ -31,7 +31,7 @@ Environment="TZ={{ site['timezone'] }}"
 Secret=DOVECOT_LDAP_PASSWORD,type=env
 
 [Service]
-ExecStartPre=/usr/bin/nc -zv {{ services['containers']['ldap']['units']['main']['domain']['internal'] }}.{{ site['domain']['internal'] }} {{ services['containers']['ldap']['units']['main']['ports']['ldaps']['int'] if target_host in services['containers']['ldap']['units']['main']['hosts'] else services['containers']['ldap']['units']['main']['ports']['ldaps']['ext'] }}
+ExecStartPre=/usr/bin/nc -zv {{ services['containers']['ldap']['units']['main']['domain']['internal'] }}.{{ site['domain']['internal'] }} {{ services['containers']['ldap']['units']['main']['ports']['ldaps']['ext'] }}
 Restart=always
 RestartSec=60s
 TimeoutStopSec=120

@@ -60,7 +60,7 @@
 
 - name: Check the rustfs server
   ansible.builtin.uri:
-    url: "http://127.0.0.1:{{ services['containers']['rustfs']['units']['main']['ports']['http']['int'] }}/health/ready"
+    url: "http://{{ services['containers']['rustfs']['units']['main']['domain']['internal'] }}.{{ site['domain']['internal'] }}:{{ services['containers']['rustfs']['units']['main']['ports']['http']['int'] }}/health/ready"
     status_code: 200
     use_proxy: false
   failed_when: false
@@ -82,7 +82,7 @@
     RUSTFS_POLICY_NAME: "{{ site['org'] }}-{{ containers_rustfs_client }}"
   ansible.builtin.shell: |
       set -euo pipefail
-      rustfs_url="http://127.0.0.1:{{ services['containers']['rustfs']['units']['main']['ports']['http']['int'] }}"
+      rustfs_url="http://{{ services['containers']['rustfs']['units']['main']['domain']['internal'] }}.{{ site['domain']['internal'] }}:{{ services['containers']['rustfs']['units']['main']['ports']['http']['int'] }}"
       run_curl() {
           /usr/bin/curl --fail --silent --show-error --noproxy '*' --max-time 30 \
             --aws-sigv4 "aws:amz:us-east-1:s3" --user "rustfs:${RUSTFS_ROOT_PASSWORD}" \

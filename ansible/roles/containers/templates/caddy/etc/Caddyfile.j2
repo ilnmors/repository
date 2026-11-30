@@ -13,7 +13,7 @@ http://{{ service['domain']['internal'] }}.{{ site['domain']['internal'] }} {
 
 https://{{ service['domain']['internal'] }}.{{ site['domain']['internal'] }} {
         tls /etc/caddy/{{ service['domain']['internal'] }}.crt /etc/caddy/{{ service['domain']['internal'] }}.key
-        reverse_proxy 127.0.0.1:{{ service['ports']['http']['int'] }}
+        reverse_proxy {{ service['domain']['internal'] }}.{{ site['domain']['internal'] }}:{{ service['ports']['http']['int'] }}
 }
 {% endfor %}
 {% else %}

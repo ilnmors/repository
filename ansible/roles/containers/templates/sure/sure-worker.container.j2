@@ -63,7 +63,8 @@ Environment="SECURITIES_PROVIDER=yahoo_finance"
 Exec=bundle exec sidekiq
 
 [Service]
-ExecStartPre=/usr/bin/nc -zv -w 5 127.0.0.1 {{ services['containers']['sure']['units']['valkey']['ports']['tcp']['int'] }}
+ExecStartPre=/usr/bin/nc -zv {{ services['containers']['rustfs']['units']['main']['domain']['public'] }}.{{ site['domain']['public'] }} {{ services['containers']['caddy']['units']['main']['ports']['https']['ext'] }}
+ExecStartPre=/usr/bin/nc -zv {{ services['containers']['sure']['units']['main']['domain']['internal'] }}.{{ site['domain']['internal'] }} {{ services['containers']['sure']['units']['valkey']['ports']['tcp']['int'] }}
 MemoryKSM=yes
 ExecStartPre=/usr/bin/nc -zv {{ services['containers']['postgresql']['units']['main']['domain']['internal'] }}.{{ site['domain']['internal'] }} {{ services['containers']['postgresql']['units']['main']['ports']['tcp']['int'] }}
 Restart=always

@@ -81,7 +81,7 @@
 
     - name: Wait for the rustfs API
       ansible.builtin.uri:
-        url: "http://127.0.0.1:{{ services['containers']['rustfs']['units']['main']['ports']['http']['int'] }}/health/ready"
+        url: "http://{{ services['containers']['rustfs']['units']['main']['domain']['internal'] }}.{{ site['domain']['internal'] }}:{{ services['containers']['rustfs']['units']['main']['ports']['http']['int'] }}/health/ready"
         status_code: 200
         use_proxy: false
       until: containers_rustfs_ready['status'] | default(0) == 200
