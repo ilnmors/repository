@@ -47,6 +47,8 @@ services:
     base_url: "http://host.containers.internal:{{ services['containers']['bookstack']['units']['main']['ports']['http']['int'] }}"
   linkding:
     base_url: "http://host.containers.internal:{{ services['containers']['linkding']['units']['main']['ports']['http']['int'] }}"
+  readur:
+    base_url: "http://host.containers.internal:{{ services['containers']['readur']['units']['main']['ports']['http']['int'] }}"
   immich:
     base_url: "http://host.containers.internal:{{ services['containers']['immich']['units']['main']['ports']['http']['int'] }}"
   sure:

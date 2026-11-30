@@ -1,6 +1,6 @@
 # MCP gateway
 
-The gateway source is maintained in `ilnmors/mcp`. Ansible builds the source tag selected in `ansible/inventory/group_vars/repository/releases.yaml`; changing the inventory version does not publish that tag. The prepared 0.3.0 integration requires the corresponding `v0.3.0` source tag before a normal deployment.
+The gateway source is maintained in `ilnmors/mcp`. Ansible builds the source tag selected in `ansible/inventory/group_vars/repository/releases.yaml`; changing the inventory version does not publish that tag. The selected release is 0.4.0 (source tag `v0.4.0`); the tag must be published before a normal deployment.
 
 ## Agent access keys
 
@@ -39,3 +39,7 @@ The0.3.0 source provides authenticated raw-byte OxiCloud transfers, a streaming 
 MCP initialize supplies model-facing usage instructions; Open WebUI forwards them to system context. Discovery supports bilingual service/resource/action terms, singular/plural and compatible canonical aliases. Search returns scope-visible service counts and read/write filters independently of partial results. Auth/permission errors carry terminal stop guidance. See [agent usage](https://github.com/ilnmors/mcp/blob/v0.3.0/docs/agent-usage.md).
 
 Latest source verification:272tests passed. Direct app verification includes actual2MiB OxiCloud/CLI/OpenWebUI roundtrips, scoped-key checks and metadata-only discovery queries. This does not claim every production mutation was executed. Other services' media/attachment coverage remains limited as documented in the source.
+
+## 0.4.0
+
+0.4.0 renames tools to `<service>_<resource>[_<qualifier>]_<action>` with no aliases (clients rediscover through `tools_search`), adds generic raw-byte transfer routes `/mcp/<domain>/transfer/<service>/<kind>` for attachments, images, media and exports across services, and adds Readur (knowledge domain, per-user personal API key `readur_pat_…` stored in the self-service UI). The template points Readur at its app host port. Compact discovery is unchanged: four initial tools per endpoint. See [release notes](https://github.com/ilnmors/mcp/blob/v0.4.0/docs/release-v0.4.0.md) and the [developer guide](https://github.com/ilnmors/mcp/blob/v0.4.0/docs/developer-guide.md).
