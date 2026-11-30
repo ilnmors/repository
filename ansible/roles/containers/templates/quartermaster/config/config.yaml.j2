@@ -29,7 +29,10 @@ models:
   # calling). Sampling follows the Qwen3.8 model card for thinking mode (unsloth): temperature 1.0, top_p 0.95,
   # top_k 20, min_p 0, no presence or repetition penalty; DRY stays off to match the card.
   # No '#' or non-flag text inside cmd: quartermaster runs it without a shell.
-  # NVFP4 tuning: force flash attention and an f16 KV cache (the macro defaults are q8_0/auto).
+  # NVFP4 tuning: force flash attention. 64K window with a q8_0 KV cache (since 2026-11-30, was 32K f16): only 17 of
+  # the 65 layers keep a KV cache (every 4th layer is full attention, plus the MTP layer; 4 KV heads x 256), so a token
+  # costs 68 KiB in f16 and 36 KiB in q8_0. Computed, not measured yet: 32K f16 used 20.54 of 21.46 GB of VRAM, about
+  # 18.3 GB without the KV, so 64K q8_0 needs about 20.7 GB; 64K f16 (22.8 GB) and 92K q8_0 (21.7 GB) do not fit.
   # No '#' inside cmd: quartermaster runs it without a shell.
   qwen3.8-27b:
     cmd: >-
@@ -37,13 +40,13 @@ models:
       --device Vulkan1
       --model {{ qm['qwen3.8-27b']['model'] }}
       --mmproj {{ qm['qwen3.8-27b']['mmproj'] }}
-      --ctx-size 32768 --parallel 1
+      --ctx-size 65536 --parallel 1
       --alias qwen3.8-27b
       --temp 1.0 --top-k 20 --top-p 0.95 --min-p 0.0
       --spec-type draft-mtp --spec-draft-n-max 3 --spec-draft-p-split 0.2
-      --flash-attn on --cache-type-k f16 --cache-type-v f16
+      --flash-attn on --cache-type-k q8_0 --cache-type-v q8_0
     checkEndpoint: "/v1/models"
-    # Thinking model: cap the answer so a 24K window leaves room for the prompt; setParams replaces client values.
+    # Thinking model: cap the answer so the window leaves room for the prompt; setParams replaces client values.
     filters:
       setParams:
         max_tokens: 8192
