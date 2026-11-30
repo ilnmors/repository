@@ -7,7 +7,9 @@
   loop_control:
     label: "{{ item['value']['name'] }}"
   become: true
-  when: (item['value']['gpu'] | intersect(nodes[target_host]['system']['gpu']['drivers']) | length) > 0
+  when:
+    - nodes[target_host]['virtualization']
+    - (item['value']['gpu'] | intersect(nodes[target_host]['system']['gpu']['drivers']) | length) > 0
   notify:
     - "notification_update_initramfs"
     - "notification_reboot"
@@ -18,4 +20,153 @@
     groups: ["video", "render"]
     append: true
   become: true
+  when: nodes[target_host]['virtualization']
   notify: "notification_reboot"
+
+# This policy covers the external AMD GPU and its audio function, not the iGPU.
+- name: Keep the external GPU out of runtime D3
+  when: target_host in ['vmm', 'app']
+  become: true
+  block:
+    - name: Deploy the guest GPU and audio module options
+      ansible.builtin.template:
+        src: "gpu/runtime-pm.conf.j2"
+        dest: "/etc/modprobe.d/gpu-runtime-pm.conf"
+        owner: "root"
+        group: "root"
+        mode: "0644"
+      when: target_host == 'app'
+      register: "nodes_gpu_module_options"
+
+    - name: Deploy the host VFIO module options
+      ansible.builtin.template:
+        src: "init/vmm/vfio.conf.j2"
+        dest: "/etc/modprobe.d/vfio.conf"
+        owner: "root"
+        group: "root"
+        mode: "0644"
+      when: target_host == 'vmm'
+      register: "nodes_gpu_vfio_options"
+
+    - name: Deploy the GPU and audio power rules
+      ansible.builtin.template:
+        src: "gpu/power.rules.j2"
+        dest: "/etc/udev/rules.d/70-gpu-power.rules"
+        owner: "root"
+        group: "root"
+        mode: "0644"
+      register: "nodes_gpu_power_rules"
+
+    - name: Include the GPU power rules in the initramfs
+      ansible.builtin.template:
+        src: "gpu/initramfs-hook.j2"
+        dest: "/etc/initramfs-tools/hooks/gpu-power"
+        owner: "root"
+        group: "root"
+        mode: "0755"
+        validate: "/bin/sh -n %s"
+      register: "nodes_gpu_initramfs_hook"
+
+    - name: Update the GPU policy in all installed initramfs images
+      ansible.builtin.command:
+        argv: ["/usr/sbin/update-initramfs", "-u", "-k", "all"]
+      when: >-
+        nodes_gpu_module_options is changed or
+        nodes_gpu_vfio_options is changed or
+        nodes_gpu_power_rules is changed or
+        nodes_gpu_initramfs_hook is changed
+      changed_when: true
+
+    - name: Reload the GPU power rules
+      ansible.builtin.command:
+        argv: ["/usr/bin/udevadm", "control", "--reload-rules"]
+      when: nodes_gpu_power_rules is changed
+      changed_when: true
+
+    - name: Deploy the GPU power helper
+      ansible.builtin.template:
+        src: "gpu/power-on.sh.j2"
+        dest: "/usr/local/sbin/gpu-power-on"
+        owner: "root"
+        group: "root"
+        mode: "0755"
+        validate: "/bin/bash -n %s"
+
+    - name: Deploy the early GPU power service
+      ansible.builtin.template:
+        src: "gpu/power.service.j2"
+        dest: "/etc/systemd/system/gpu-power.service"
+        owner: "root"
+        group: "root"
+        mode: "0644"
+        validate: "/usr/bin/systemd-analyze verify --man=no %s:gpu-power.service"
+
+    - name: Apply and verify the external GPU power policy
+      ansible.builtin.command:
+        argv: ["/usr/local/sbin/gpu-power-on"]
+      register: "nodes_gpu_power_applied"
+      changed_when: "'CHANGED:' in nodes_gpu_power_applied['stdout']"
+
+    - name: Enable the early GPU power service
+      ansible.builtin.systemd_service:
+        name: "gpu-power.service"
+        state: "started"
+        enabled: true
+        daemon_reload: true
+
+- name: Configure the guest GPU shutdown handover
+  when: target_host == 'app'
+  become: true
+  block:
+    - name: Install the fuser package
+      ansible.builtin.apt:
+        name:
+          - "psmisc"
+        state: "present"
+      become: true
+
+    - name: Create the user manager drop-in directory
+      ansible.builtin.file:
+        path: "/etc/systemd/system/user@{{ nodes[target_host]['uid'] }}.service.d"
+        state: "directory"
+        owner: "root"
+        group: "root"
+        mode: "0755"
+      become: true
+
+    - name: Deploy the GPU quiesce helper
+      ansible.builtin.template:
+        src: "gpu/app-gpu-quiesce.sh.j2"
+        dest: "/usr/local/sbin/app-gpu-quiesce"
+        owner: "root"
+        group: "root"
+        mode: "0755"
+        validate: "/bin/bash -n %s"
+      become: true
+
+    - name: Deploy the GPU quiesce service
+      ansible.builtin.template:
+        src: "gpu/app-gpu-quiesce.service.j2"
+        dest: "/etc/systemd/system/app-gpu-quiesce.service"
+        owner: "root"
+        group: "root"
+        mode: "0644"
+        validate: "/usr/bin/systemd-analyze verify --man=no %s:app-gpu-quiesce.service"
+      become: true
+
+    - name: Deploy the GPU quiesce user manager timeout drop-in
+      ansible.builtin.template:
+        src: "gpu/90-gpu-quiesce-timeout.conf.j2"
+        dest: "/etc/systemd/system/user@{{ nodes[target_host]['uid'] }}.service.d/90-gpu-quiesce-timeout.conf"
+        owner: "root"
+        group: "root"
+        mode: "0644"
+      become: true
+
+    - name: Register the GPU quiesce service
+      ansible.builtin.systemd_service:
+        name: "app-gpu-quiesce.service"
+        state: "started"
+        enabled: true
+        daemon_reload: true
+      become: true

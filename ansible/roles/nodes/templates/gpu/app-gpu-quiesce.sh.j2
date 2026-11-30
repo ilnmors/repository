@@ -1,0 +1,95 @@
+#!/bin/bash
+# Detach {{ target_host }} GPU drivers after its user manager stops during system shutdown.
+# --check is read-only; manual unit stops/restarts do not detach devices.
+set -euo pipefail
+mode=${1:---check}
+[[ $# -le 1 && ( "$mode" == --check || "$mode" == --shutdown ) ]] || { echo 'Usage: gpu-quiesce-trial.sh [--check|--shutdown]' >&2; exit 2; }
+[[ $(hostname -s) == {{ target_host }} ]] || { echo 'ERROR: expected {{ target_host }} host' >&2; exit 2; }
+if [[ "$mode" == --shutdown ]]; then
+    (( EUID == 0 )) || { echo 'ERROR: --shutdown requires root' >&2; exit 2; }
+    system_state=$(systemctl show -p SystemState --value)
+    if [[ "$system_state" != stopping ]]; then
+        echo "SKIP: system state=$system_state; not a system shutdown"
+        exit 0
+    fi
+    [[ -d /var/lib/app-gpu-quiesce ]] || { echo 'ERROR: missing StateDirectory' >&2; exit 2; }
+    log() {
+        local record
+        record="$(date --iso-8601=ns) $*"
+        printf '%s\n' "$record"
+        printf '%s\n' "$record" >> /var/lib/app-gpu-quiesce/events.log
+        sync -f /var/lib/app-gpu-quiesce/events.log
+    }
+    trap 'rc=$?; log "FAIL rc=$rc line=$LINENO"; exit "$rc"' ERR
+    log "BEGIN boot_id=$(cat /proc/sys/kernel/random/boot_id)"
+    manager_state=$(systemctl show user@{{ nodes[target_host]['uid'] }}.service -p ActiveState --value)
+    [[ "$manager_state" == inactive || "$manager_state" == failed ]] || { log "FAIL user manager state=$manager_state"; exit 1; }
+    log "USER_MANAGER_STOPPED state=$manager_state"
+fi
+gpu=/sys/bus/pci/devices/0000:08:00.0
+audio=/sys/bus/pci/devices/0000:09:00.0
+# These guest BDFs and driver names are the tested libvirt hostdev layout;
+# revalidate them if the hostdev layout changes.
+[[ $(cat "$gpu/vendor") == 0x1002 && $(cat "$gpu/device") == 0x744c && $(cat "$audio/vendor") == 0x1002 && $(cat "$audio/device") == 0xab30 ]] || { echo 'ERROR: PCI identity mismatch' >&2; exit 2; }
+[[ $(basename "$(readlink -f "$gpu/driver")") == amdgpu && $(basename "$(readlink -f "$audio/driver")") == snd_hda_intel ]] || { echo 'ERROR: expected initial drivers missing; stop and inspect' >&2; exit 2; }
+[[ $(id -u {{ nodes[target_host]['user'] }}) == {{ nodes[target_host]['uid'] }} ]] || { echo 'ERROR: {{ nodes[target_host]['user'] }} UID mismatch' >&2; exit 2; }
+for device in "$gpu" "$audio"; do
+    printf '%s driver=%s power_control=%s runtime=%s\n' "${device##*/}" "$(basename "$(readlink -f "$device/driver")")" "$(cat "$device/power/control")" "$(cat "$device/power/runtime_status")"
+done
+# The exact paths were observed on {{ target_host }}. Reject absent or changed links.
+card=/dev/dri/by-path/pci-0000:08:00.0-card
+render=/dev/dri/by-path/pci-0000:08:00.0-render
+sound=/dev/snd/by-path/pci-0000:09:00.0
+[[ $(readlink -f "$card") == /dev/dri/card1 && $(readlink -f "$render") == /dev/dri/renderD129 && $(readlink -f "$sound") == /dev/snd/controlC0 ]] || { echo 'ERROR: device node mapping changed' >&2; exit 2; }
+nodes=("$card" "$render")
+[[ ! -e /dev/kfd ]] || nodes+=(/dev/kfd)
+# Conservatively include every sound node because this VM has one sound card.
+shopt -s nullglob
+for node in /dev/snd/controlC* /dev/snd/hwC* /dev/snd/pcmC*; do nodes+=("$node"); done
+if [[ "$mode" == --check ]]; then
+    echo 'CHECK ONLY: no writes, no service stop, no driver unbind, no VM shutdown'
+    if (( EUID == 0 )); then
+        /usr/sbin/runuser -u {{ nodes[target_host]['user'] }} -- env XDG_RUNTIME_DIR=/run/user/{{ nodes[target_host]['uid'] }} /usr/bin/systemctl --user is-active quartermaster.service || true
+    else
+        /usr/bin/systemctl --user is-active quartermaster.service || true
+    fi
+    exit 0
+fi
+command -v fuser >/dev/null
+command -v timeout >/dev/null
+log 'SCAN_HOLDERS'
+# Do not treat fuser access/errors as proof of no holders: inspect its output and status.
+if holders=$(timeout --kill-after=3s 15s fuser "${nodes[@]}" 2>&1); then
+    rc=0
+else
+    rc=$?
+fi
+if [[ $rc != 1 || -n "$holders" ]]; then
+    log "FAIL GPU/KFD/audio holders or scan error rc=$rc holders=$holders"
+    exit 1
+fi
+# Keep both functions awake while detaching. Record original settings in stdout.
+for device in "$gpu" "$audio"; do
+    timeout 25s /bin/sh -c 'printf on > "$1/power/control"' _ "$device"
+done
+for device in "$gpu" "$audio"; do
+    ready=false
+    for attempt in {1..15}; do
+        if [[ $(cat "$device/power/runtime_status") == active && $(cat "$device/power_state") == D0 ]]; then
+            ready=true
+            break
+        fi
+        sleep 1
+    done
+    [[ $ready == true ]] || { log "FAIL device=${device##*/} did not reach active D0"; exit 1; }
+    log "POWER_VERIFIED ${device##*/} active D0"
+done
+log 'NO_HOLDERS POWER_ON'
+for pair in 'snd_hda_intel 0000:09:00.0' 'amdgpu 0000:08:00.0'; do
+    read -r driver bdf <<< "$pair"
+    log "UNBIND_BEGIN $driver $bdf"
+    timeout --kill-after=5s 60s /bin/bash -c 'printf "%s" "$1" > "$2"' _ "$bdf" "/sys/bus/pci/drivers/$driver/unbind"
+    [[ ! -L /sys/bus/pci/devices/"$bdf"/driver ]] || { echo "ERROR: driver remains bound: $bdf" >&2; exit 1; }
+    log "UNBIND_OK $driver $bdf"
+done
+log 'COMPLETE both GPU functions detached before system poweroff'

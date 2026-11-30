@@ -1,0 +1,5 @@
+# Keep both external AMD functions in D0 from device enumeration and binding.
+# Do not match the Intel iGPU or disable dynamic clock/voltage management.
+{% for device in ((hardwares['vmm']['gpu'] | dict2items | selectattr('value.driver', 'equalto', 'amdgpu') | list) + (hardwares['vmm']['audio'] | default({}) | dict2items | list)) %}
+ACTION=="add|bind", SUBSYSTEM=="pci", ATTR{vendor}=="0x{{ device['value']['id'].split(':')[0] }}", ATTR{device}=="0x{{ device['value']['id'].split(':')[1] }}", TEST=="power/control", ATTR{power/control}="on"
+{% endfor %}

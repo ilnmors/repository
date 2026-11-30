@@ -132,8 +132,7 @@
     apply:
       tags: ["gpu"]
   when:
-    - nodes[target_host]['virtualization']
-    - nodes[target_host]['system']['gpu'] is defined
+    - target_host == 'vmm' or (nodes[target_host]['virtualization'] and nodes[target_host]['system']['gpu'] is defined)
   tags: ["gpu"]
 
 - name: Apply the nodes configuration handlers

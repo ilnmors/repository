@@ -1,0 +1,22 @@
+#!/bin/bash
+# Apply the external AMD GPU/audio policy; retain normal dynamic clocks.
+set -euo pipefail
+matched=0
+for device in /sys/bus/pci/devices/*; do
+  identity="$(cat "$device/vendor"):$(cat "$device/device")"
+  case "$identity" in
+{% for device in ((hardwares['vmm']['gpu'] | dict2items | selectattr('value.driver', 'equalto', 'amdgpu') | list) + (hardwares['vmm']['audio'] | default({}) | dict2items | list)) %}
+    0x{{ device['value']['id'].split(':')[0] }}:0x{{ device['value']['id'].split(':')[1] }}) ;;
+{% endfor %}
+    *) continue ;;
+  esac
+  matched=$((matched + 1))
+  if [[ $(cat "$device/power/control") != on ]]; then
+    timeout 25s /bin/sh -c 'printf on > "$1/power/control"' _ "$device"
+    echo "CHANGED: ${device##*/} power/control=on"
+  fi
+  [[ $(cat "$device/power/runtime_status") == active ]]
+  [[ $(cat "$device/power_state") == D0 ]]
+  echo "VERIFIED: ${device##*/} active D0"
+done
+[[ $matched == {{ (hardwares['vmm']['gpu'] | dict2items | selectattr('value.driver', 'equalto', 'amdgpu') | list | length) + (hardwares['vmm']['audio'] | default({}) | length) }} ]]

@@ -1,0 +1,16 @@
+[Unit]
+Description=Detach passed-through AMD GPU after app workloads stop
+After=local-fs.target
+Before=user@{{ nodes[target_host]['uid'] }}.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/true
+ExecStop=/bin/bash /usr/local/sbin/app-gpu-quiesce --shutdown
+TimeoutStopSec=240s
+StateDirectory=app-gpu-quiesce
+StateDirectoryMode=0700
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,8 @@
+#!/bin/sh
+# Apply the same GPU rules during early boot, before the real root is mounted.
+set -eu
+case "${1:-}" in
+    prereqs) exit 0 ;;
+esac
+mkdir -p "${DESTDIR}/etc/udev/rules.d"
+cp -p /etc/udev/rules.d/70-gpu-power.rules "${DESTDIR}/etc/udev/rules.d/70-gpu-power.rules"

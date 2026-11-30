@@ -1,0 +1,18 @@
+[Unit]
+Description=Keep the external GPU and audio out of runtime D3
+Wants=systemd-udev-settle.service
+After=systemd-udev-settle.service
+{% if target_host == 'app' %}
+Before=user@{{ nodes[target_host]['uid'] }}.service
+{% else %}
+Before=libvirtd.service
+{% endif %}
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/gpu-power-on
+TimeoutStartSec=60s
+
+[Install]
+WantedBy=multi-user.target
