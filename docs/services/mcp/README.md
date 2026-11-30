@@ -1,6 +1,6 @@
 # MCP gateway
 
-The gateway source is maintained in `ilnmors/mcp`. Ansible builds the source tag selected in `ansible/inventory/group_vars/repository/releases.yaml`; changing the inventory version does not publish that tag. The selected release is 0.4.0 (source tag `v0.4.0`); the tag must be published before a normal deployment.
+The gateway source is maintained in `ilnmors/mcp`. Ansible builds the source tag selected in `ansible/inventory/group_vars/repository/releases.yaml`; changing the inventory version does not publish that tag. The selected release is 0.4.1 (source tag `v0.4.1`); the tag must be published before a normal deployment.
 
 ## Agent access keys
 
@@ -43,3 +43,7 @@ Latest source verification:272tests passed. Direct app verification includes act
 ## 0.4.0
 
 0.4.0 renames tools to `<service>_<resource>[_<qualifier>]_<action>` with no aliases (clients rediscover through `tools_search`), adds generic raw-byte transfer routes `/mcp/<domain>/transfer/<service>/<kind>` for attachments, images, media and exports across services, and adds Readur (knowledge domain, per-user personal API key `readur_pat_…` stored in the self-service UI). The template points Readur at its app host port. Compact discovery is unchanged: four initial tools per endpoint. See [release notes](https://github.com/ilnmors/mcp/blob/v0.4.0/docs/release-v0.4.0.md) and the [developer guide](https://github.com/ilnmors/mcp/blob/v0.4.0/docs/developer-guide.md).
+
+## 0.4.1: stored keys only
+
+From 0.4.1, with the database configured the gateway accepts only stored access-key records; `secrets.mcp.auth_token` alone no longer authenticates. The value Open WebUI already uses (`secrets.mcp.auth_token`, as `openwebui_api_key` is unset) was imported on 2026-12-01 as a bridge record (`imported-…`, owner il, all four domains, read and write), so Open WebUI needs no change. To move Open WebUI to a newly issued bridge key, issue it in the UI, store it as `secrets.mcp.openwebui_api_key`, re-run the Open WebUI play and revoke the imported record. Other existing values are imported in the container with `ilnmors-mcp-import-key` (key on stdin).
