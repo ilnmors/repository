@@ -966,8 +966,8 @@ services:
             # stays configured for long-context prose and Flash-Next (IQ2_XS) is retired, neither in the picker.
             chat_models: ["qwen3.8-27b"]
             embedding_model: "bge-m3"
-            image_model: "qwen-image-2.1"
-            image_edit_model: "qwen-image-2.1"
+            image_model: "moody-krea2-mix"
+            image_edit_model: "moody-krea2-edit"
             # Quartermaster video model behind its /v1/videos adapter; empty keeps video generation off in Open WebUI.
             video_model: "wan2.2-enhanced-i2v"
     sure:

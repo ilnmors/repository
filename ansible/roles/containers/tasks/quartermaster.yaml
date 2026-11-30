@@ -45,11 +45,14 @@
       {{ containers_dirs }}
 
 # Open WebUI calls these ids from services.yaml; a model renamed on only one side would fail at request time.
+# The ids are those config/config.yaml.j2 serves: one model's files can back several entries (moody-krea2-edit).
 - name: Check the Open WebUI model ids against the quartermaster models
+  vars:
+    containers_quartermaster_served: "{{ (lookup('ansible.builtin.template', role_path ~ '/templates/quartermaster/config/config.yaml.j2') | from_yaml)['models'] }}"
   ansible.builtin.assert:
     that:
-      - item in containers_quartermaster_models
-    fail_msg: "services.containers.openwebui.units.main.ai names '{{ item }}', which templates/quartermaster/models.yaml does not define."
+      - item in containers_quartermaster_served
+    fail_msg: "services.containers.openwebui.units.main.ai names '{{ item }}', which templates/quartermaster/config/config.yaml.j2 does not serve."
     quiet: true
   loop: "{{ services['containers']['openwebui']['units']['main']['ai'] | dict2items | map(attribute='value') | flatten | select | list }}"
 

@@ -121,7 +121,7 @@
 
 - name: Deploy the openwebui video connection script
   ansible.builtin.copy:
-    src: "{{ role_path }}/templates/openwebui/video-connection.py"
+    src: "{{ role_path }}/templates/openwebui/bootstrap/video-connection.py"
     dest: "{{ nodes[target_host]['paths']['home'] }}/containers/openwebui/video-connection.py"
     owner: "{{ nodes[target_host]['user'] }}"
     group: "{{ nodes[target_host]['group'] }}"
@@ -140,22 +140,21 @@
 
 - name: Remove retired openwebui filter files
   ansible.builtin.file:
-    path: "{{ nodes[target_host]['paths']['home'] }}/containers/openwebui/functions/flux2-lora-filter.py"
+    path: "{{ nodes[target_host]['paths']['home'] }}/containers/openwebui/functions/{{ item }}"
     state: "absent"
+  loop:
+    - "flux2-lora-filter.py"
+    - "qwen-image-filter.py"
   become: true
 
-- name: Deploy the openwebui managed filter and sync script
+# Managed filters go to functions/ (none since 2026-11-30); the sync script registers them and removes retired ones.
+- name: Deploy the openwebui filter sync script
   ansible.builtin.copy:
-    src: "{{ role_path }}/templates/openwebui/{{ item.src }}"
-    dest: "{{ nodes[target_host]['paths']['home'] }}/containers/openwebui/{{ item.dest }}"
+    src: "{{ role_path }}/templates/openwebui/bootstrap/sync-functions.py"
+    dest: "{{ nodes[target_host]['paths']['home'] }}/containers/openwebui/sync-functions.py"
     owner: "{{ nodes[target_host]['user'] }}"
     group: "{{ nodes[target_host]['group'] }}"
     mode: "0644"
-  loop:
-    - src: "qwen-image-filter.py"
-      dest: "functions/qwen-image-filter.py"
-    - src: "sync-functions.py"
-      dest: "sync-functions.py"
   become: true
   notify: "notification_restart_openwebui"
 

@@ -16,19 +16,11 @@ import urllib.error
 import urllib.request
 
 BASE = "http://127.0.0.1:%s" % os.environ.get("PORT", "8080")
-MANAGED_FUNCTIONS = [
-    {
-        "id": "qwen_image_2_1_guide",
-        "name": "Qwen-Image-2.1 Prompt Guide",
-        "type": "filter",
-        "description": "Injects Qwen-Image-2.1 prompt safeguards (no literal N-head tokens, positive phrasing for CFG 1.0, 32-multiple sizes) when image generation is active.",
-        "path": "/app/functions/qwen-image-filter.py",
-        "is_active": True,
-        "is_global": True,
-    },
-]
+# No managed filter since 2026-11-30: the Qwen-Image-2.1 guide went with that model.
+MANAGED_FUNCTIONS = []
 RETIRED_FUNCTION_IDS = [
     "flux2_klein_lora_guide",
+    "qwen_image_2_1_guide",
 ]
 
 

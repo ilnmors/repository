@@ -115,41 +115,61 @@ models:
   #     --steps 9 --cfg-scale 1.0 --sampling-method euler -W 1024 -H 1024
   #   checkEndpoint: "/v1/models"
 {% endraw %}
-  # Krea 2 finetune in Q8_0 on the RX 7900 XT; kept in DATA while Qwen-Image-2.1 runs.
-{% raw %}
-  # moody-krea2-mix:
-  #   cmd: >-
-  #     ${sd} --diffusion-model {{ qm['moody-krea2-mix']['diffusion'] }}
-  #     --llm {{ qm['moody-krea2-mix']['llm'] }}
-  #     --vae {{ qm['moody-krea2-mix']['vae'] }}
-  #     --backend te=vulkan0,diffusion=vulkan1,vae=vulkan1
-  #     --steps 12 --cfg-scale 1.0 --sampling-method euler_a --scheduler beta -W 1024 -H 1024 --guidance 2.5
-  #   checkEndpoint: "/v1/models"
-{% endraw %}
+  # Moody Krea Mix V7 (Krea 2 finetune) in Q8_0 on the RX 7900 XT, the image model since 2026-11-30; the Qwen3-VL-4B
+  # text encoder runs on the Iris Xe. Text to image: 48 s first, 26 s warm, 18.1 GB VRAM peak (2026-11-22).
+  moody-krea2-mix:
+    cmd: >-
+      ${sd} --diffusion-model {{ qm['moody-krea2-mix']['diffusion'] }}
+      --llm {{ qm['moody-krea2-mix']['llm'] }}
+      --vae {{ qm['moody-krea2-mix']['vae'] }}
+      --backend te=vulkan0,diffusion=vulkan1,vae=vulkan1
+      --steps 12 --cfg-scale 1.0 --sampling-method euler_a --scheduler beta -W 1024 -H 1024 --guidance 2.5
+    checkEndpoint: "/v1/models"
+  # Image edits (Open WebUI image_edit_model) on the same files: sd.cpp's Krea 2 edit path sends each reference image
+  # through the vision projector (--llm_vision) and the VAE, and needs a Krea 2 edit LoRA. The --prompt tag makes the
+  # General Edit LoRA the default for every request, as for wan2.2-enhanced-i2v (sd-server ignores LoRA tags in client
+  # prompts), so it is a separate entry that text to image never loads. Not measured yet: Moody with this LoRA (trained on
+  # Krea 2 Raw/Turbo), the sampler below (taken from text to image), and whether it fits in 20 GB. The sd-server build
+  # 79dc7ca aborts on two reference images on Vulkan (sd.cpp #1991, fixed upstream after it); use one.
+  moody-krea2-edit:
+    cmd: >-
+      ${sd} --diffusion-model {{ qm['moody-krea2-mix']['diffusion'] }}
+      --llm {{ qm['moody-krea2-mix']['llm'] }}
+      --llm_vision {{ qm['moody-krea2-mix']['llm_vision'] }}
+      --vae {{ qm['moody-krea2-mix']['vae'] }}
+      --lora-model-dir {{ qm['moody-krea2-mix']['lora_edit'] | dirname }}
+      --lora-apply-mode auto
+      --backend te=vulkan0,diffusion=vulkan1,vae=vulkan1
+      --steps 12 --cfg-scale 1.0 --sampling-method euler_a --scheduler beta -W 1024 -H 1024 --guidance 2.5
+      --prompt "<lora:{{ qm['moody-krea2-mix']['lora_edit'] | basename | splitext | first }}:1.0>"
+    checkEndpoint: "/v1/models"
   # Qwen-Image-2.1 Uncensored Omni in Q8_0 with its BF16 VAE, abliterated Qwen3-VL-8B Q8_0, and F16 vision projector
   # for all-in-one T2I + native multi-reference I2I editing. All modules compute on the RX 7900 XT (vulkan1) with
   # --offload-to-cpu so weights reside in system RAM (~38 GiB free while chat is unloaded) and stream per stage without
   # 20 GB VRAM OOM; this cuts native I2I time in half vs te=vulkan0 (63.5 s -> 30.8 s). Passing the 8-step Turbo LoRA
   # tag in --prompt populates default_gen_params.lora_map at startup, so every /v1/images/generations and
   # /v1/images/edits request inherits it automatically at 8 steps, CFG 1.0 (keep VAE tiling off to avoid streaks).
-  qwen-image-2.1:
-    cmd: >-
-      ${sd} --diffusion-model {{ qm['qwen-image-2.1']['diffusion'] }}
-      --llm {{ qm['qwen-image-2.1']['llm'] }}
-      --llm_vision {{ qm['qwen-image-2.1']['llm_vision'] }}
-      --vae {{ qm['qwen-image-2.1']['vae'] }}
-      --lora-model-dir {{ qm['qwen-image-2.1']['diffusion'] | dirname }}/loras
-      --lora-apply-mode auto
-      --backend te=vulkan1,diffusion=vulkan1,vae=vulkan1
-      --offload-to-cpu
-      --flash-attn off,diffusion=on
-      --sampling-method euler --steps 8 --cfg-scale 1.0 -W 1024 -H 1024
-      --prompt "<lora:chatrlabs-omni-turbo-8step-fp32:1.0>"
-    checkEndpoint: "/v1/models"
+  # Disabled since 2026-11-30 (moody-krea2-mix/-edit replace it); the files stay in DATA.
+{% raw %}
+  # qwen-image-2.1:
+  #   cmd: >-
+  #     ${sd} --diffusion-model {{ qm['qwen-image-2.1']['diffusion'] }}
+  #     --llm {{ qm['qwen-image-2.1']['llm'] }}
+  #     --llm_vision {{ qm['qwen-image-2.1']['llm_vision'] }}
+  #     --vae {{ qm['qwen-image-2.1']['vae'] }}
+  #     --lora-model-dir {{ qm['qwen-image-2.1']['diffusion'] | dirname }}/loras
+  #     --lora-apply-mode auto
+  #     --backend te=vulkan1,diffusion=vulkan1,vae=vulkan1
+  #     --offload-to-cpu
+  #     --flash-attn off,diffusion=on
+  #     --sampling-method euler --steps 8 --cfg-scale 1.0 -W 1024 -H 1024
+  #     --prompt "<lora:chatrlabs-omni-turbo-8step-fp32:1.0>"
+  #   checkEndpoint: "/v1/models"
+{% endraw %}
   # Image to video (the /v1/videos adapter returns animated WebP). WAN 2.2 Enhanced NSFW without Lightning baked in
   # (models.yaml), a high-noise and a low-noise transformer (Q8_0, 15 GB each) that take turns on the RX 7900 XT, each
   # with the lightx2v 4-step Lightning LoRA at 1.0 (the "|high_noise|" tag puts a LoRA on the high-noise transformer;
-  # the --prompt tags become the default for every request, as for qwen-image-2.1); umT5-XXL runs on the Iris Xe.
+  # the --prompt tags become the default for every request, as for moody-krea2-edit); umT5-XXL runs on the Iris Xe.
   # Chosen 2026-11-28 over the FAST MOVE Lightning edition, whose motion was jumpy (3 s clip, same image, prompt and
   # seed: 207 s, about half the frame-to-frame speed change, no spikes; high-noise LoRA at 0.5 looked the same).
   # Earlier model, for the numbers below: Euler/simple, CFG 1 in both stages. Measured 2026-11-23 on a 3 s
@@ -196,9 +216,10 @@ routing:
           persistent: false
           members:
             - "qwen3.8-27b"
-            - "qwen-image-2.1"
+            - "moody-krea2-mix"
+            - "moody-krea2-edit"
             - "wan2.2-enhanced-i2v"
-#           - "moody-krea2-mix"
+#           - "qwen-image-2.1"
 #           - "moody-pro-mix"
 
 hooks:

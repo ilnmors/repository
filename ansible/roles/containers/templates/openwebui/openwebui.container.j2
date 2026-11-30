@@ -39,7 +39,7 @@ Environment="ENABLE_API_KEYS=true"
 # Service keys belong to dedicated non-admin users granted features.api_keys through a group.
 Environment="ENABLE_API_KEYS_ENDPOINT_RESTRICTIONS=true"
 {% if services['containers']['openwebui']['units']['main']['ai']['video_model'] | default('') | length > 0 %}
-# /api/v1/videos/config/update is for templates/openwebui/video-connection.py; the route still requires an admin.
+# /api/v1/videos/config/update is for templates/openwebui/bootstrap/video-connection.py; the route still requires an admin.
 Environment="API_KEYS_ALLOWED_ENDPOINTS=/api/chat/completions,/api/v1/chat/completions,/api/models,/api/embeddings,/api/v1/videos/config/update"
 {% else %}
 Environment="API_KEYS_ALLOWED_ENDPOINTS=/api/chat/completions,/api/v1/chat/completions,/api/models,/api/embeddings"
@@ -152,8 +152,9 @@ Environment="ENABLE_AUTOCOMPLETE_GENERATION=false"
 Environment="DEFAULT_MODEL_METADATA={\"builtinTools\":{\"user_input\":false,\"skills\":false,\"memory\":false},\"defaultFeatureIds\":[\"image_generation\",\"video_generation\"]}"
 Environment="DEFAULT_MODEL_PARAMS={\"function_calling\":\"native\"}"
 Environment="ENABLE_MEMORY_BACKGROUND_REVIEW=false"
-# Long chats: summarize older turns before they reach the 64k context (the stock threshold is 80k). 40k leaves room
-# for one more tool result and the reply, since compaction keeps the latest 40 % of a tool loop.
+# Long chats: summarize older turns before they reach the 64k context of the chat models (qwen3.8-27b and
+# qwen3.8-flash-next; the stock threshold is 80k). 40k leaves room for one more tool result and the 8k reply cap,
+# since compaction keeps the latest 40 % of a tool loop. Raise it with the context, never above it.
 Environment="ENABLE_CONTEXT_COMPACTION=true"
 Environment="CONTEXT_COMPACTION_TOKEN_THRESHOLD=40000"
 # No sharing of chats to the public Open WebUI community.
@@ -190,9 +191,8 @@ ExecStartPre=/usr/bin/nc -zv {{ services['containers']['postgresql']['units']['m
 {% if services['containers']['openwebui']['units']['main']['ai']['video_model'] | default('') | length > 0 %}
 ExecStartPost=/usr/bin/podman exec -d openwebui python3 -I /app/video-connection.py
 {% endif %}
-{% if (services['containers']['openwebui']['units']['main']['ai']['image_model'] | default('')) == 'qwen-image-2.1' %}
+# Registers the managed filters and removes retired ones (bootstrap/sync-functions.py), whatever the image model.
 ExecStartPost=/usr/bin/podman exec -d openwebui env PYTHONPATH=/app/backend python3 /app/sync-functions.py
-{% endif %}
 Restart=always
 RestartSec=60s
 TimeoutStopSec=120
