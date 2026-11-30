@@ -48,7 +48,9 @@
     containers_openwebui_mcp_enabled: >-
       {{
         (target_host in services['containers']['mcp']['units']['main']['hosts'])
-        and (((secrets.get('mcp') or {}).get('auth_token') | default('', true)) | length > 0)
+        and (((secrets.get('mcp') or {}).get('openwebui_api_key')
+              | default((secrets.get('mcp') or {}).get('auth_token'), true)
+              | default('', true)) | length > 0)
       }}
     containers_secrets: >-
       {%- set items = [
@@ -58,7 +60,9 @@
         {'name': 'OPEN_WEBUI_S3_SECRET_KEY', 'value': secrets['rustfs']['password']['openwebui']},
         {'name': 'OPEN_WEBUI_ADMIN_API_KEY', 'value': secrets['openwebui']['api']['console']}
       ] -%}
-      {%- set mcp_key = (secrets.get('mcp') or {}).get('auth_token') | default('', true) -%}
+      {%- set mcp_key = (secrets.get('mcp') or {}).get('openwebui_api_key')
+        | default((secrets.get('mcp') or {}).get('auth_token'), true)
+        | default('', true) -%}
       {%- if (target_host in services['containers']['mcp']['units']['main']['hosts']) and (mcp_key | length > 0) -%}
       {%-   set mcp_port = services['containers']['mcp']['units']['main']['ports']['mcp']['int'] -%}
       {%-   set conns = [

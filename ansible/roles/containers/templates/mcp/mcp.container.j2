@@ -19,6 +19,7 @@ Volume={{ nodes[target_host]['paths']['home'] }}/containers/mcp/ssl:/etc/ssl/mcp
 
 Environment="TZ={{ site['timezone'] }}"
 Environment="ILNMORS_MCP_CONFIG=/etc/mcp/config.yaml"
+Environment="ILNMORS_MCP_COMPACT_TOOLS=1"
 Environment="ILNMORS_MCP_OIDC_GROUPS_CLAIM=groups"
 Environment="ILNMORS_MCP_OIDC_ALLOWED_GROUPS=admins,users"
 Environment="ILNMORS_MCP_OIDC_ADMIN_GROUPS=admins"
@@ -28,7 +29,7 @@ Secret=MCP_SECRET_KEY,type=mount,target=/run/secrets/MCP_SECRET_KEY,uid=1000,gid
 Secret=MCP_POSTGRES_PASSWORD,type=mount,target=/run/secrets/MCP_POSTGRES_PASSWORD,uid=1000,gid=1000,mode=0400
 Secret=MCP_OIDC_CLIENT_SECRET,type=mount,target=/run/secrets/MCP_OIDC_CLIENT_SECRET,uid=1000,gid=1000,mode=0400
 
-HealthCmd=python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:{{ mcp_unit['ports']['mcp']['container'] }}/healthz', timeout=3); urllib.request.urlopen('http://127.0.0.1:{{ mcp_unit['ports']['http']['container'] }}/healthz', timeout=3)"
+HealthCmd=ilnmors-mcp-healthcheck
 HealthInterval=30s
 HealthTimeout=5s
 HealthStartPeriod=15s
