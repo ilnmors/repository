@@ -50,50 +50,44 @@ models:
     filters:
       setParams:
         max_tokens: 8192
-  # Qwen3.8-Flash-Next IQ2_XS retired again 2026-11-28 (2-bit quantisation hurt tool calling); the agent
-  # model is qwen3.8-27b below. Uncomment, re-declare in models.yaml and services.yaml to serve it again.
+  # Qwen3.8-Flash-Next is declared but not served (2026-11-30); the agent model is qwen3.8-27b above. To serve the
+  # UD-IQ4_XS build, uncomment this block and its entry in models.yaml, and add it to chat_models in services.yaml.
 {% raw %}
-  # Qwen3.8-Flash-Next (Strata, HIP) on the RX 7900 XT: IQ2_XS (37 GB weights + 27 GB n-gram table) since
-  # 2026-11-28, the agent/tool model: 65-68 t/s against 42 t/s for IQ3_XXS, and the 48G VM memory fits its
-  # smaller expert set. The hot experts stay in VRAM, the rest are pinned in RAM and the n-gram table is read from
-  # disk. Settings measured 2026-11-20/21 (docs/services/quartermaster): the tuned iq2xs preset, a 64k context,
-  # the DFlash2 drafter, ten expert workers and an expert profile it keeps learning. Presets and profiles live in
-  # /data/strata (DATA), packs and the drafter in /data/strata/Strata-data (HOME); a new quant builds its pack first.
-  # qwen3.8-flash-next:
-  # env:
-  # - "STRATA_ALLOWED_HOSTS=host.containers.internal,{{ services['containers']['quartermaster']['units']['main']['domain']['internal'] }}.{{ site['domain']['internal'] }}"
-  # - "STRATA_COMPONENTS_DIR=/opt/strata/components"
-  # - "STRATA_INSTALL_DIR=/data/strata/install"
-  # - "XDG_STATE_HOME=/data/strata/state"
-  # - "XDG_CONFIG_HOME=/data/strata/config"
-  # - "HOME=/data/strata/home"
-  # - "STRATA_IN_DOCKER=1"
-  # - "PYTHONNOUSERSITE=1"
-  # - "LANG=C.UTF-8"
-  # - "MODEL_PATH={{ qm['qwen3.8-flash-next']['model'] | dirname }}"
-  # - "FAMILY=qwen"
-  # - "MODEL=IQ2_XS"
-  # - "PRESET=iq2xs"
-  # - "CONTEXT=64k"
-  # - "VISION=cpu"
-  # - "DRAFTING=dflash2"
-      # The refusal-direction projection (models.yaml, role cvec) goes straight to the engine: strata launch keeps
-      # setup's own experimental-speed-projection switch off for this family, and --set options are added after it.
-  # - "STRATA_SET=pool-workers=10 STRATA_RESIDENT_PIN=1 expert-profile=/data/strata/profile-iq2xs.bin expert-profile-save=/data/strata/profile-iq2xs.bin expert-profile-save-every=1 control-vector-scaled={{ qm['qwen3.8-flash-next']['cvec'] }}:1.0 control-vector-layer-range=4-44 cvec-mode=project cvec-dir=per-layer"
-  # cmd: >-
-  # env PORT=${PORT} /opt/strata/entrypoint.sh
-  # proxy: "http://127.0.0.1:${PORT}"
-    # Healthy once a model is loaded; loading takes minutes (hours when the packs are built the first time).
-  # checkEndpoint: "/v1/models"
-    # Fewer Chinese words in Korean answers: every request gets logit_bias -3 on the tokens that contain a Han
-    # character or a UTF-8 lead byte E4-E9 (templates/quartermaster/han-token-ids.json, built from this model's
-    # tokenizer; rebuild it for another model). Hangul is not touched. Tested 2026-11-22 on IQ2_XS: Korean answers
-    # with Han 9/30 -> 0/30, prompts that ask for Han (hanja, Chinese, code strings) still get it (-5 starts to
-    # break that), speed unchanged. A client's own logit_bias is replaced.
+  # Qwen3.8-Flash-Next (Strata) on the RX 7900 XT: Unsloth UD-IQ4_XS (4.25 bpw, 55 GiB of experts). The hot experts
+  # stay in VRAM, the rest are pinned in RAM and the n-gram table is read from disk. Settings follow the measured
+  # iq2xs preset (2026-11-20/21): a 64k context, the DFlash2 drafter, ten expert workers and an expert profile it
+  # keeps learning; a new quant builds its pack first.
   # {% set han_ids = lookup('ansible.builtin.file', role_path ~ '/templates/quartermaster/han-token-ids.json') | from_json %}
-  # filters:
-  # setParams:
-  # logit_bias: {{ dict(han_ids | map('string') | zip([-3] * (han_ids | length))) | to_json }}
+  # qwen3.8-flash-next:
+  #   env:
+  #   - "STRATA_ALLOWED_HOSTS=host.containers.internal,{{ services['containers']['quartermaster']['units']['main']['domain']['internal'] }}.{{ site['domain']['internal'] }}"
+  #   - "STRATA_COMPONENTS_DIR=/opt/strata/components"
+  #   - "STRATA_INSTALL_DIR=/data/strata/install"
+  #   - "XDG_STATE_HOME=/data/strata/state"
+  #   - "XDG_CONFIG_HOME=/data/strata/config"
+  #   - "HOME=/data/strata/home"
+  #   - "STRATA_IN_DOCKER=1"
+  #   - "PYTHONNOUSERSITE=1"
+  #   - "LANG=C.UTF-8"
+  #   - "MODEL_PATH={{ qm['qwen3.8-flash-next']['model'] | dirname }}"
+  #   - "FAMILY=unsloth"
+  #   - "MODEL=UD-IQ4_XS"
+  #   - "PRESET=iq4xs"
+  #   - "CONTEXT=64k"
+  #   - "VISION=cpu"
+  #   - "DRAFTING=dflash2"
+  #   # The refusal-direction projection (models.yaml, role cvec) goes straight to the engine; --set options are added after setup's own.
+  #   - "STRATA_SET=pool-workers=10 STRATA_RESIDENT_PIN=1 expert-profile=/data/strata/profile-iq4xs.bin expert-profile-save=/data/strata/profile-iq4xs.bin expert-profile-save-every=1 control-vector-scaled={{ qm['qwen3.8-flash-next']['cvec'] }}:1.0 control-vector-layer-range=4-44 cvec-mode=project cvec-dir=per-layer"
+  #   cmd: >-
+  #     env PORT=${PORT} /opt/strata/entrypoint.sh
+  #   proxy: "http://127.0.0.1:${PORT}"
+  #   # Healthy once a model is loaded; loading takes minutes (hours when the packs are built the first time).
+  #   checkEndpoint: "/v1/models"
+  #   # Fewer Chinese words in Korean answers: logit_bias -3 on the tokens that carry a Han character or a UTF-8 lead
+  #   # byte E4-E9 (han-token-ids.json, built from this tokenizer). A client's own logit_bias is replaced.
+  #   filters:
+  #     setParams:
+  #       logit_bias: {{ dict(han_ids | map('string') | zip([-3] * (han_ids | length))) | to_json }}
 {% endraw %}
   bge-m3:
     cmd: >-

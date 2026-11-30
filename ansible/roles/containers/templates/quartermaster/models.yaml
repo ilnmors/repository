@@ -19,24 +19,24 @@ qwen2.5-coder-1.5b:
   - role: "model"
     url: "https://huggingface.co/mradermacher/Qwen2.5-Coder-1.5B-i1-GGUF/resolve/main/Qwen2.5-Coder-1.5B.i1-Q5_K_M.gguf"
 
-# Qwen3.8-Flash-Next IQ2_XS retired again 2026-11-28: the 2-bit quantisation hurt tool calling, the agent
-# model is qwen3.8-27b below. The IQ2_XS and IQ3_XXS files stay in DATA; uncomment and re-declare the model
-# in config.yaml.j2 and services.yaml to serve it again.
-# Qwen3.8-Flash-Next, ISTA-DASLab GSQ-RCO IQ2_XS, served by Strata. Since 2026-11-28 it is the agent/tool model:
-# IQ2_XS runs at 65-68 t/s against 42 t/s for IQ3_XXS, and the 48G VM memory fits its smaller expert set (IQ3_XXS
-# needed 50G). Shard 1 holds the weights (37 GB: attention and shared parts in VRAM, the experts in RAM); shard 2
-# is the 27 GB n-gram table, read from disk. Strata copies the experts into a pack in HOME (built in a few minutes).
-# The IQ3_XXS files stay in DATA.
+# Qwen3.8-Flash-Next is declared but not served (2026-11-30): the agent model is qwen3.8-27b below. IQ2_XS was
+# retired 2026-11-28 (2-bit quantisation hurt tool calling); the Unsloth UD-IQ4_XS build below (4.25 bpw, downloaded
+# 2026-11-29) is kept as its Q4-class replacement. Shards 1-3 hold the weights (82.5 GB), shard 4 is the 28.8 GB
+# n-gram table read from disk; the vision projector and the refusal-direction cvec are the ISTA/alesha files. All
+# Flash-Next files (IQ4_XS, IQ3_XXS, IQ2_XS) stay in DATA. To serve it, uncomment this entry and its block in
+# config.yaml.j2, and add it to chat_models in services.yaml.
 # qwen3.8-flash-next:
 #   - role: "model"
-#     url: "https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF/resolve/main/IQ2_XS/Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf"
+#     url: "https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF/resolve/main/UD-IQ4_XS/Qwen3.8-Flash-Next-UD-IQ4_XS-00001-of-00004.gguf"
+#   - role: "shard2"
+#     url: "https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF/resolve/main/UD-IQ4_XS/Qwen3.8-Flash-Next-UD-IQ4_XS-00002-of-00004.gguf"
+#   - role: "shard3"
+#     url: "https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF/resolve/main/UD-IQ4_XS/Qwen3.8-Flash-Next-UD-IQ4_XS-00003-of-00004.gguf"
 #   - role: "ngram"
-#     url: "https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF/resolve/main/IQ2_XS/Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00002-of-00002.gguf"
+#     url: "https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF/resolve/main/UD-IQ4_XS/Qwen3.8-Flash-Next-UD-IQ4_XS-00004-of-00004.gguf"
 #   - role: "mmproj"
 #     url: "https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF/resolve/main/mmproj-Qwen3.8-Flash-Next-BF16.gguf"
-#   # Refusal direction (480 KB control vector, from huihui-ai's abliterated weights) that Strata projects out of
-#   # layers 4-44 while it runs: the uncensored model on the unchanged ISTA weights. Pinned to the revision whose
-#   # SHA256SUMS lists 59f9ae8b...; a request with "experimental_speed_projection": false runs the original model.
+#   # Refusal direction (480 KB control vector) projected out of layers 4-44 while the engine runs.
 #   - role: "cvec"
 #     url: "https://huggingface.co/alesha-pro/Qwen3.8-Flash-Next-abliterated-GSQ-RCO-Strata-GGUF/resolve/d4af3be5701549435e0770d625f79dd2def1358f/Huihui-Qwen3.8-Flash-Next-refusal-direction-r.gguf"
 
