@@ -55,14 +55,16 @@ RUN printf '%s\n' \
       '  "sizeBytes": 0' \
       '}' > /out/.qm-install.json
 
-# Same runtime as upstream (Ubuntu, ca-certificates, libgomp1, libvulkan1) plus the Mesa Vulkan drivers, and Python
-# with Pillow for the video adapter (roles/containers/templates/quartermaster/video/adapter.py, mounted at run time).
+# Same runtime as upstream (Ubuntu, ca-certificates, libgomp1, libvulkan1) plus the Mesa Vulkan drivers, Python
+# with Pillow for the video adapter (roles/containers/templates/quartermaster/video/adapter.py, mounted at run time),
+# and ffmpeg: llama-server's mtmd decodes WebP images (and video) by running ffmpeg/ffprobe from PATH, because
+# stb_image cannot read WebP; without it a WebP image fails with "Failed to load image or audio file".
 FROM docker.io/library/ubuntu:{{ qm['build']['base']['tag'] }}
 ENV DEBIAN_FRONTEND=noninteractive
 ENV QM_BACKENDS_DIR=/opt/quartermaster/backends
 RUN apt-get update && \
     apt-get install -y --no-install-recommends ca-certificates libgomp1 libvulkan1 mesa-vulkan-drivers \
-      python3 python3-pil && \
+      python3 python3-pil ffmpeg && \
     rm -rf /var/lib/apt/lists/*
 COPY --from=upstream /usr/local/bin/quartermaster /usr/local/bin/entrypoint.sh /usr/local/bin/
 COPY --from=llama-server /out /opt/quartermaster/backends/bin/llama-server/{{ llama_tag }}-vulkan
