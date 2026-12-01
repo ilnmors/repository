@@ -1,5 +1,5 @@
 #!/bin/bash
-set -e -o pipefail
+set -euo pipefail
 
 # Get real path (POSIX.1-2024)
 SCRIPT_PATH=$(realpath -e "$0") || exit 1
@@ -14,8 +14,8 @@ SECRET_FILE="$SCRIPT_DIR/../secrets.yaml"
 # Usage function
 usage() {
     echo "Usage: $0" >&2
-    echo "./scripts/edit_secret.sh"
-    echo "./age-key.gpg and ./secrets.yaml are required"
+    echo "./scripts/edit_secret.sh" >&2
+    echo "./age-key.gpg and ./secrets.yaml are required" >&2
     exit 1
 }
 
@@ -32,7 +32,7 @@ log() {
 }
 
 # Secret file check
-if [ -z "$SECRET_FILE" -o ! -f "$SECRET_FILE" ]; then
+if [ -z "$SECRET_FILE" ] || [ ! -f "$SECRET_FILE" ]; then
     log "error" "Secret file path is required"
     usage
     exit 1

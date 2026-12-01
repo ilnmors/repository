@@ -2,7 +2,7 @@
 # Local patches replace files of an image (releases.yaml containers.<name>.patches: path, upstream_sha256). Each patch
 # is made from one version of the file, so the deploy stops when the image's copy is no longer that version.
 # Include it after deploy.yaml, which sets containers_container_repository for target_container.
-- name: Read the upstream files under the {{ target_container }} patches
+- name: Read the upstream patch files for {{ target_container }}
   ansible.builtin.command: >-
     podman run --rm --entrypoint sha256sum
     {{ containers_container_repository }}:{{ releases['containers'][target_container]['tag'] }}
@@ -10,7 +10,7 @@
   changed_when: false
   register: "containers_patch_upstream"
 
-- name: Check the {{ target_container }} patch bases
+- name: Check the patch bases for {{ target_container }}
   ansible.builtin.assert:
     that:
       - (item['upstream_sha256'] ~ '  ' ~ item['path']) in containers_patch_upstream['stdout_lines']

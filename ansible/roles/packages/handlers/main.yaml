@@ -8,7 +8,7 @@
     scope: "user"
   changed_when: false
   register: "result_restart_code_server"
-  listen: "notification_restart_code-server"
+  listen: "notification_restart_code_server"
   ignore_errors: true
 
 - name: Restart the systemd-networkd.service

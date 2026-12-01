@@ -7,7 +7,7 @@
 
 ## Notes
 
-- Backend is [quartermaster](../quartermaster/README.md): `qwen3.8-flash-next` (chat, default), `bge-m3` (embeddings), `moody-krea2-mix` (images), `moody-krea2-edit` (image edits), and `wan2.2-enhanced-i2v` (video). `OPENAI_API_CONFIGS` lists only chat models in the model picker.
+- Backend is [quartermaster](../quartermaster/README.md): `qwen3.8-27b` (chat, default), `bge-m3` (embeddings), `moody-krea2-mix` (images), `moody-krea2-edit` (image edits), and `wan2.2-enhanced-i2v` (video). `OPENAI_API_CONFIGS` lists only chat models in the model picker.
 - API keys are enabled for service clients (Sure, OpenCode, Continue, etc.) with `ENABLE_API_KEYS_ENDPOINT_RESTRICTIONS=true`. Every key (including admin keys) is limited to `/api/chat/completions`, `/api/v1/chat/completions`, `/api/models`, `/api/embeddings`, and `/api/v1/videos/config/update` (admin-only, used by `video-connection.py`); chats, files, users, and settings stay out of reach.
 - Reset on 2026-11-15: the database was dropped and recreated (with the `vector` extension), and the data directory and the `open-webui` bucket were emptied. Accounts are created again on the first Authelia login.
 - Models cannot create or save skills and memories on their own: `DEFAULT_MODEL_METADATA` sets `builtinTools.user_input`, `builtinTools.skills`, and `builtinTools.memory` to `false`, and `ENABLE_MEMORY_BACKGROUND_REVIEW=false`. Skills and memories added by the user still apply (attached skills are inlined into the system prompt, memories into the system context). Model presets created later need the same `builtinTools` values.

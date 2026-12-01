@@ -8,7 +8,7 @@ Stacks that are not part of the active repository, kept in the current repositor
 | `docs/archives/roles/containers/{tasks,templates,handlers}` | Container tasks following the active role conventions (PostgreSQL/MariaDB/Authelia/valkey includes, podman secrets, `deploy.yaml`, `nodes[...]['paths']`). `docs/archives/roles/containers/tasks/main.yaml` and `docs/archives/roles/containers/handlers/main.yaml` hold only the entries to append. |
 | `docs/archives/roles/packages/{tasks,templates,handlers}` | Host packages and systemd services (blocky, wsl-alive, chromium). |
 | `docs/archives/tools/extract_secret.sh` | Archived homelab secret helper, kept verbatim. |
-| `docs/archives/services/<stack>/` | The operating notes of stacks retired from this repository (gitea, groupoffice, homebox, llama, maddy, nextcloud, papra, stablediffusion), moved from `docs/services/` on 2026-11-24. |
+| `docs/archives/services/<stack>/` | The operating notes of stacks retired from this repository (gitea, groupoffice, homebox, librewebui, llama, maddy, nextcloud, papra, stablediffusion; initial 8 moved from `docs/services/` on 2026-11-24, `librewebui` added 2026-12-01). |
 
 All templates render against the current repository variables (with `secrets` stubbed), and the task files pass `ansible-lint` (production profile) when merged into a copy of `ansible/`.
 

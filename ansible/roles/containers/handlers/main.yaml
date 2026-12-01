@@ -143,7 +143,7 @@
   when: not (containers_x509_exporter_started['changed'] | default(false))
   changed_when: false
   register: "result_restart_x509_exporter"
-  listen: "notification_restart_x509-exporter"
+  listen: "notification_restart_x509_exporter"
   ignore_errors: true
 
 - name: Restart the authelia.service

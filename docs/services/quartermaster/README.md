@@ -9,7 +9,7 @@
 ## Notes
 
 - Replaced the separate llama.cpp and stable-diffusion.cpp servers on 2026-11-14. Open WebUI uses it for chat, embeddings, images, and video.
-- Routing groups: `igpu` (`Vulkan0`, Iris Xe, persistent, no swap) keeps `bge-m3` and `qwen2.5-coder-1.5b` loaded; `dgpu` (`Vulkan1`/HIP, RX 7900 XT, `swap: true`) swaps `qwen3.8-flash-next`, `moody-krea2-mix`, `moody-krea2-edit`, and `wan2.2-enhanced-i2v` (`qwen-image-2.1` and `moody-pro-mix` are commented out in `models.yaml` and `config.yaml.j2`). Startup preloads `bge-m3`, `qwen2.5-coder-1.5b`, and `qwen3.8-flash-next`.
+- Routing groups: `igpu` (`Vulkan0`, Iris Xe, persistent, no swap) keeps `bge-m3` and `qwen2.5-coder-1.5b` loaded; `dgpu` (`Vulkan1`/HIP, RX 7900 XT, `swap: true`) swaps `qwen3.8-27b`, `moody-krea2-mix`, `moody-krea2-edit`, and `wan2.2-enhanced-i2v` (`qwen3.8-flash-next`, `qwen-image-2.1`, and `moody-pro-mix` are commented out in `models.yaml` and `config.yaml.j2`). Startup preloads `bge-m3`, `qwen2.5-coder-1.5b`, and `qwen3.8-27b`.
 - The image is rebuilt on Ubuntu 26.04 with the Mesa Vulkan drivers (upstream ships the Vulkan loader only) and pins `llama-server`, `sd-server`, and `strata` directly from `releases.yaml`.
 - `sd-server` and Strata have no `/health`; their readiness check is `/v1/models`.
 - The dashboard runs with `-admin-open`, so it has no public route.

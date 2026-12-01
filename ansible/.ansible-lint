@@ -1,6 +1,9 @@
 ---
+profile: production
 skip_list:
+  # Handlers are notified explicitly via listen keys across included task files
   - no-handler
+  # Long inline shell/template lines and comments are kept readable without hard wrapping
   - yaml[line-length]
 exclude_paths:
   # SOPS writes its encrypted comments as "#ENC[...]"

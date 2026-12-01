@@ -24,7 +24,7 @@
     group: "{{ nodes[target_host]['group'] }}"
     mode: "0440"
   become: true
-  notify: "notification_restart_x509-exporter"
+  notify: "notification_restart_x509_exporter"
 
 # Public certificates only: the CA chain and every issued leaf certificate.
 - name: Deploy the x509-exporter CA certificates
@@ -77,7 +77,7 @@
 
 - name: Deploy the x509-exporter image
   vars:
-    containers_image_notifications: "notification_restart_x509-exporter"
+    containers_image_notifications: "notification_restart_x509_exporter"
   ansible.builtin.include_tasks:
     file: "deploy.yaml"
 
@@ -88,7 +88,7 @@
     owner: "{{ nodes[target_host]['user'] }}"
     group: "{{ nodes[target_host]['group'] }}"
     mode: "0644"
-  notify: "notification_restart_x509-exporter"
+  notify: "notification_restart_x509_exporter"
 
 - name: Start the x509-exporter
   ansible.builtin.systemd_service:

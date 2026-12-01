@@ -108,7 +108,7 @@
     group: "{{ nodes[target_host]['group'] }}"
     mode: "0644"
     validate: "/usr/bin/systemd-analyze verify %s"
-  notify: "notification_restart_code-server"
+  notify: "notification_restart_code_server"
 
 - name: Enable the code-server.service
   ansible.builtin.systemd_service:
