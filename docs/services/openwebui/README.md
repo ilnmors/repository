@@ -19,3 +19,9 @@
 ## Login
 
 `ENABLE_LOGIN_FORM=false`, `ENABLE_PASSWORD_AUTH=false`, `ENABLE_SIGNUP=false`, `OAUTH_AUTO_REDIRECT=false` (Authelia OIDC).
+
+## MCP identity headers
+
+The Quadlet keeps `ENABLE_FORWARD_USER_INFO_HEADERS=true` and sets `FORWARD_USER_INFO_HEADER_USER_NAME`, `_USER_ID`, `_USER_EMAIL` and `_USER_ROLE` to `X-Client-User-Name`, `X-Client-User-Id`, `X-Client-User-Email` and `X-Client-User-Role`. `FORWARD_USER_INFO_HEADER_JWT=X-Client-User-Jwt` pins that optional name without enabling JWT forwarding. These are supported v0.13.5 environment variables, so no Open WebUI source patch is needed.
+
+MCP accepts only the new names, with no old-header compatibility. The existing stored bridge key authenticates Open WebUI and these headers identify the actual signed-in user. Restart the client and gateway together when applying this change. The file-transfer companion and CLI in the MCP source tree also use `X-Client-User-*`; update any separately installed copies before using them with this receiver.

@@ -125,6 +125,11 @@ Environment="SEARXNG_QUERY_URL=http://host.containers.internal:{{ services['cont
 {% if containers_openwebui_mcp_enabled | default(false) %}
 # Unified homelab MCP gateway (ilnmors-mcp) on the same host; forwards user email/role for per-user isolation.
 Environment="ENABLE_FORWARD_USER_INFO_HEADERS=true"
+Environment="FORWARD_USER_INFO_HEADER_USER_NAME=X-Client-User-Name"
+Environment="FORWARD_USER_INFO_HEADER_USER_ID=X-Client-User-Id"
+Environment="FORWARD_USER_INFO_HEADER_USER_EMAIL=X-Client-User-Email"
+Environment="FORWARD_USER_INFO_HEADER_USER_ROLE=X-Client-User-Role"
+Environment="FORWARD_USER_INFO_HEADER_JWT=X-Client-User-Jwt"
 Secret=OPEN_WEBUI_TOOL_SERVER_CONNECTIONS,type=env,target=TOOL_SERVER_CONNECTIONS
 {% endif %}
 {% set video_model = services['containers']['openwebui']['units']['main']['ai']['video_model'] | default('') %}
