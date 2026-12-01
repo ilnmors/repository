@@ -310,3 +310,18 @@
   register: "result_restart_wikijs"
   listen: "notification_restart_wikijs"
   ignore_errors: true
+
+- name: Restart the librewebui services
+  ansible.builtin.systemd_service:
+    scope: "user"
+    name: "{{ item }}"
+    state: "restarted"
+    daemon_reload: true
+  loop:
+    - "librewebui-worker.service"
+    - "librewebui-web.service"
+  when: (containers_librewebui_started['results'] | default([]) | selectattr('item', 'equalto', item) | selectattr('changed') | list | length) == 0
+  changed_when: false
+  register: "result_restart_librewebui"
+  listen: "notification_restart_librewebui"
+  ignore_errors: true

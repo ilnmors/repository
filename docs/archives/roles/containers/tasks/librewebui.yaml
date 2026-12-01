@@ -1,0 +1,180 @@
+---
+- name: Register the librewebui database and account # noqa: var-naming[no-role-prefix]
+  vars:
+    containers_postgresql_client: "librewebui"
+    target_host: "{{ containers_postgresql_host }}"
+    ansible_become_pass: "{{ secrets['sudo'][containers_postgresql_host]['password'] }}"
+  ansible.builtin.include_tasks:
+    file: "postgresql-register.yaml"
+    apply:
+      delegate_to: "{{ containers_postgresql_host }}"
+
+- name: Register the librewebui rustfs client # noqa: var-naming[no-role-prefix]
+  vars:
+    containers_rustfs_client: "librewebui"
+    target_host: "{{ containers_rustfs_host }}"
+    ansible_become_pass: "{{ secrets['sudo'][containers_rustfs_host]['password'] }}"
+  ansible.builtin.include_tasks:
+    file: "rustfs-register.yaml"
+    apply:
+      delegate_to: "{{ containers_rustfs_host }}"
+
+- name: Register the librewebui authelia client # noqa: var-naming[no-role-prefix]
+  vars:
+    containers_authelia_client: "librewebui"
+    target_host: "{{ containers_authelia_host }}"
+    ansible_become_pass: "{{ secrets['sudo'][containers_authelia_host]['password'] }}"
+  ansible.builtin.include_tasks:
+    file: "authelia-register.yaml"
+    apply:
+      delegate_to: "{{ containers_authelia_host }}"
+
+- name: Deploy the librewebui valkey
+  vars:
+    containers_valkey_service: "librewebui"
+  ansible.builtin.include_tasks:
+    file: "valkey.yaml"
+
+- name: Set the target container # noqa: var-naming[no-role-prefix]
+  ansible.builtin.set_fact:
+    target_container: "librewebui"
+
+- name: Register the missing librewebui jwt secret on secrets.yaml
+  vars:
+    secrets_target: '["librewebui"]["jwt_secret"]'
+    secrets_content: "{{ lookup('ansible.builtin.pipe', 'openssl rand -base64 32') | to_json }}"
+  ansible.builtin.include_role:
+    name: "secrets"
+    tasks_from: "update"
+  when: ((secrets['librewebui'] | default({}))['jwt_secret'] | default('', true) | length) == 0
+  no_log: true
+
+# The key of the values encrypted at rest: Libre WebUI accepts only exactly 64 hex characters (encryptionService),
+# so not the usual base64.
+- name: Register the missing librewebui encryption key on secrets.yaml
+  vars:
+    secrets_target: '["librewebui"]["encryption_key"]'
+    secrets_content: "{{ lookup('ansible.builtin.pipe', 'openssl rand -hex 32') | to_json }}"
+  ansible.builtin.include_role:
+    name: "secrets"
+    tasks_from: "update"
+  when: ((secrets['librewebui'] | default({}))['encryption_key'] | default('', true) | length) == 0
+  no_log: true
+
+- name: Set the librewebui fact
+  ansible.builtin.set_fact:
+    containers_librewebui_mcp_enabled: >-
+      {{
+        target_host in services['containers']['mcp']['units']['main']['hosts']
+        and ((secrets.get('mcp') or {}).get('openwebui_api_key')
+          | default((secrets.get('mcp') or {}).get('auth_token'), true)
+          | default('', true) | length > 0)
+      }}
+    containers_secrets:
+      - name: "LIBREWEBUI_JWT_SECRET"
+        value: "{{ secrets['librewebui']['jwt_secret'] }}"
+      - name: "LIBREWEBUI_ENCRYPTION_KEY"
+        value: "{{ secrets['librewebui']['encryption_key'] }}"
+      # Libre WebUI takes only a connection URL.
+      - name: "LIBREWEBUI_DATABASE_URL"
+        value: "postgresql://librewebui:{{ secrets['postgresql']['password']['librewebui'] | urlencode | replace('/', '%2F') }}@{{ services['containers']['postgresql']['units']['main']['domain']['internal'] }}.{{ site['domain']['internal'] }}:{{ services['containers']['postgresql']['units']['main']['ports']['tcp']['int'] }}/librewebui_db"
+      - name: "LIBREWEBUI_OIDC_CLIENT_SECRET"
+        value: "{{ secrets['authelia']['oidc']['clients']['librewebui']['secret'] }}"
+      - name: "LIBREWEBUI_S3_SECRET_KEY"
+        value: "{{ secrets['rustfs']['password']['librewebui'] }}"
+  no_log: true
+
+- name: Register the librewebui MCP bridge secret
+  ansible.builtin.set_fact:
+    containers_secrets: >-
+      {{ containers_secrets + [{
+        'name': 'LIBREWEBUI_MCP_BRIDGE_KEY',
+        'value': (secrets.get('mcp') or {}).get('openwebui_api_key')
+          | default((secrets.get('mcp') or {}).get('auth_token'), true)
+      }] }}
+  when: containers_librewebui_mcp_enabled
+  no_log: true
+
+- name: Create the librewebui directory
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: "directory"
+    owner: "{{ services['containers']['librewebui']['units']['main']['subuid'] }}"
+    group: "{{ nodes[target_host]['group'] }}"
+    mode: "0770"
+  loop:
+    - "{{ nodes[target_host]['paths']['home'] }}/containers/librewebui"
+    - "{{ nodes[target_host]['paths']['home'] }}/containers/librewebui/data"
+    - "{{ nodes[target_host]['paths']['home'] }}/containers/librewebui/ssl"
+    - "{{ nodes[target_host]['paths']['home'] }}/containers/librewebui/patches"
+  become: true
+
+- name: Deploy the librewebui root certificate
+  ansible.builtin.copy:
+    content: |
+      {{ secrets['ca']['x509']['root']['crt'] }}
+    dest: "{{ nodes[target_host]['paths']['home'] }}/containers/librewebui/ssl/{{ site['ca']['x509']['root']['certificate_file'] }}"
+    owner: "{{ services['containers']['librewebui']['units']['main']['subuid'] }}"
+    group: "{{ nodes[target_host]['group'] }}"
+    mode: "0440"
+  become: true
+  notify: "notification_restart_librewebui"
+  no_log: true
+
+- name: Deploy the librewebui patches
+  ansible.builtin.copy:
+    src: "{{ role_path }}/templates/librewebui/patches/{{ item }}"
+    dest: "{{ nodes[target_host]['paths']['home'] }}/containers/librewebui/patches/{{ item }}"
+    owner: "{{ services['containers']['librewebui']['units']['main']['subuid'] }}"
+    group: "{{ nodes[target_host]['group'] }}"
+    mode: "0444"
+  loop:
+    - "openaiCompat.js"
+    - "workRuntimeService.js"
+    - "simpleOidcOAuth.js"
+    - "toolServerService.js"
+  become: true
+  notify: "notification_restart_librewebui"
+
+- name: Register the podman secrets
+  ansible.builtin.include_tasks:
+    file: "secret.yaml"
+    apply:
+      notify: "notification_restart_librewebui"
+  no_log: true
+
+- name: Deploy the librewebui image
+  vars:
+    containers_image_notifications: "notification_restart_librewebui"
+  ansible.builtin.include_tasks:
+    file: "deploy.yaml"
+
+- name: Check the librewebui patch bases
+  ansible.builtin.include_tasks:
+    file: "check-patches.yaml"
+
+- name: Deploy the container files
+  ansible.builtin.template:
+    src: "librewebui/{{ item }}.j2"
+    dest: "{{ nodes[target_host]['paths']['home'] }}/.config/containers/systemd/{{ item }}"
+    owner: "{{ nodes[target_host]['user'] }}"
+    group: "{{ nodes[target_host]['group'] }}"
+    mode: "0644"
+  loop:
+    - "librewebui-web.container"
+    - "librewebui-worker.container"
+  notify: "notification_restart_librewebui"
+
+- name: Start the librewebui
+  ansible.builtin.systemd_service:
+    scope: "user"
+    name: "{{ item }}"
+    state: "started"
+    daemon_reload: true
+  loop:
+    - "librewebui-worker.service"
+    - "librewebui-web.service"
+  register: "containers_librewebui_started"
+
+- name: Apply the librewebui configuration handlers
+  ansible.builtin.meta: "flush_handlers"

@@ -48,6 +48,12 @@ Readur, archived on 2026-07-09 with the Papra release, was moved back to `ansibl
 | nextcloud | Groupware no longer used. Calendars and contacts went to OxiCloud on 2026-11-12, user files on 2026-11-13 (sample files left out). | oxicloud |
 | groupoffice | Groupware no longer used. Its user files were moved to OxiCloud on 2026-11-13. | oxicloud |
 
+### Tried and stopped on 2026-12-01
+
+| Stack | Reason | Similar active service |
+| --- | --- | --- |
+| librewebui | Hard to configure through environment variables: connections, Ollama, search, embeddings and image generation live in its database or per user, so the stack cannot be pinned in the repository the way Open WebUI is. Tried for one day (0.46.1, team profile); stopped on app (Quadlets moved to `~/containers/librewebui/retired-quadlets/`). Its PostgreSQL database `librewebui_db`, RustFS bucket `librewebui` and `secrets.librewebui` remain. Notes and patches: `docs/archives/services/librewebui/`. | openwebui |
+
 ### Still running in homelab, not yet moved to the repository
 
 homebox, llama and stablediffusion ran on the homelab `app` host when this archive was made. They are written in the repository schema here so they can be promoted into `ansible/` when needed. Nextcloud had been introduced as the groupware stack (`278dd3c`). tandoor was promoted into `ansible/` on 2026-11-17 (see `docs/services/tandoor/README.md`).
@@ -77,7 +83,7 @@ homebox, llama and stablediffusion ran on the homelab `app` host when this archi
 1. Copy its `services.yaml` and `releases.yaml` entries into `ansible/inventory/group_vars/repository/`.
 2. Copy `docs/archives/roles/<role>/tasks/<stack>.yaml` and `docs/archives/roles/<role>/templates/<stack>/` into `ansible/roles/<role>/`, then append its block from `docs/archives/roles/<role>/tasks/main.yaml` and `docs/archives/roles/<role>/handlers/main.yaml`.
 3. Add the secrets below (OIDC stacks also need `<stack>.oidc.hash` for the Authelia client).
-4. Authelia: the active template does not yet render `claims_policy`, CORS or public clients. linkwarden, romm and trilium need an ID-token claims policy (`dependency.oidc.claims`), booklogr and opencloud need CORS, and opencloud needs public PKCE clients (plus the desktop/mobile clients in the old homelab config).
+4. Authelia: the active template renders an ID-token claims policy from `dependency.oidc.claims` (since 2026-12-01; linkwarden, romm, trilium and librewebui use it), but not yet CORS or public clients. booklogr and opencloud need CORS, and opencloud needs public PKCE clients (plus the desktop/mobile clients in the old homelab config).
 5. Model-backed stacks (llama, stablediffusion, ovms) sync models from `<data>/containers/<stack>/models/`; place the models there first.
 
 | Stack | secrets.yaml keys |

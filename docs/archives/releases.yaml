@@ -113,6 +113,26 @@ releases:
       tag: "2.20.15"
       build:
         status: true
+    librewebui:
+      name: "librewebui"
+      repository: "docker.io/librewebui/libre-webui"
+      tag: "0.46.1"
+      # Local patches mounted over the image (docs/archives/roles/containers/templates/librewebui/patches/), each the v0.46.1 source
+      # with the matching source/JavaScript diff in docs/archives/services/librewebui/; the playbook stops when the image's copy changes.
+      # openaiCompat.js: the public /v1/chat/completions takes tools, tool messages and images and returns tool_calls.
+      # workRuntimeService.js: the external worker starts without a Work runtime (no Docker socket) when no Work task
+      # exists; upstream fails every start in that case.
+      # simpleOidcOAuth.js: OIDC accounts are named after preferred_username without upstream's "oidc_" prefix.
+      # toolServerService.js: forward X-Client-User-* only to the pinned MCP origin; optional shared bridge secret.
+      patches:
+        - path: "/app/backend/dist/routes/openaiCompat.js"
+          upstream_sha256: "c5e5fa87c1181999af0f491dc222af5543c4eec7ffb75a96f1614d7837ebbc2b"
+        - path: "/app/backend/dist/services/workRuntimeService.js"
+          upstream_sha256: "05716b13dbd051d8dc31cbe0f13cbd0ab675df0890f8b368406fd42cfb8479d0"
+        - path: "/app/backend/dist/services/simpleOidcOAuth.js"
+          upstream_sha256: "808a96a0b16d2ca652b429aa1c5c9e67ac3ce47e6a67485f8159169eba334e47"
+        - path: "/app/backend/dist/services/toolServerService.js"
+          upstream_sha256: "939dba723c44566bc3c9870713512ddde371624daba796d851cc980042e4dffd"
   packages:
     blocky:
       source: "github"

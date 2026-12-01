@@ -1,0 +1,53 @@
+diff --git a/backend/src/services/simpleOidcOAuth.ts b/backend/src/services/simpleOidcOAuth.ts
+index bc26a78..37d03d7 100644
+--- a/backend/src/services/simpleOidcOAuth.ts
++++ b/backend/src/services/simpleOidcOAuth.ts
+@@ -459,7 +459,8 @@ export class OidcOAuthService {
+       claims.preferred_username.trim()
+         ? claims.preferred_username.trim()
+         : subject;
+-    const base = `oidc_${preferred.replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 48)}`;
++    // Local patch (ilnmors): the provider's username as is, without the oidc_ prefix.
++    const base = preferred.replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 48);
+     let username = base;
+     let counter = 1;
+     while (await userModel.usernameExists(username)) {
+diff --git a/scripts/test-oidc-provider.mjs b/scripts/test-oidc-provider.mjs
+index b089d61..8cacf20 100644
+--- a/scripts/test-oidc-provider.mjs
++++ b/scripts/test-oidc-provider.mjs
+@@ -238,14 +238,14 @@ test('verifyIdToken rejects a wrong audience', async () => {
+   );
+ });
+ 
+-test('processClaims creates an oidc_* user with a linked identity', async () => {
++test('processClaims creates a user named after preferred_username with a linked identity', async () => {
+   const user = await oidcOAuthService.processClaims({
+     sub: 'stable-sub-1',
+     email: 'alice@corp.example',
+     email_verified: true,
+     preferred_username: 'alice',
+   });
+-  assert.ok(user.username.startsWith('oidc_alice'));
++  assert.ok(user.username.startsWith('alice'));
+   assert.equal(user.email, 'alice@corp.example');
+   assert.equal(user.role, 'user');
+ 
+@@ -271,7 +271,7 @@ test('a second login with the same sub returns the same user despite a rename',
+     preferred_username: 'alice-renamed',
+   });
+   assert.equal(user.id, first.user_id, 'linked by sub, not username');
+-  assert.ok(user.username.startsWith('oidc_alice'));
++  assert.ok(user.username.startsWith('alice'));
+   assert.ok(!user.username.includes('renamed'));
+ });
+ 
+@@ -304,7 +304,7 @@ test('OIDC_ALLOWED_EMAIL_DOMAINS blocks foreign domains and unverified email', a
+       email_verified: true,
+       preferred_username: 'indomain',
+     });
+-    assert.ok(allowed.username.startsWith('oidc_indomain'));
++    assert.ok(allowed.username.startsWith('indomain'));
+   });
+ });
+ 

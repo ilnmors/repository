@@ -1,0 +1,143 @@
+--- a/backend/src/services/toolServerService.ts
++++ b/backend/src/services/toolServerService.ts
+@@ -835,9 +835,9 @@
+   userId: string,
+   serverId: string
+ ): Promise<boolean> {
+-  return Boolean(
+-    await resources().toolServerCredentials.find(serverId, userId)
+-  );
++  if (await resources().toolServerCredentials.find(serverId, userId)) return true;
++  const server = await getToolServer(serverId);
++  return Boolean(server && sharedClientBridgeKey(server));
+ }
+ 
+ // === Interactive OAuth (MCP) ===
+@@ -1047,6 +1047,37 @@
+   }
+ };
+ 
++// Local bridge integration: forward database-backed identity only to the pinned MCP origin.
++const isClientIdentityTarget = (server: ToolServer) => {
++    const configured = process.env.ILNMORS_MCP_USER_INFO_ORIGIN?.trim();
++    if (!configured || server.kind !== 'mcp' || server.authMode !== 'bearer') return false;
++    try {
++        const origin = new URL(configured);
++        const target = new URL(server.baseUrl);
++        return origin.origin === configured && target.origin === origin.origin &&
++            !target.username && !target.password && !target.search && !target.hash &&
++            /^\/mcp\/(pim|knowledge|home|ops)\/?$/.test(target.pathname);
++    } catch {
++        return false;
++    }
++};
++const sharedClientBridgeKey = (server: ToolServer) => isClientIdentityTarget(server)
++    ? process.env.ILNMORS_MCP_BRIDGE_KEY?.trim() : undefined;
++const clientIdentityHeaders = async (userId: string, server: ToolServer): Promise<Record<string, string>> => {
++    if (!isClientIdentityTarget(server)) return {};
++    const { userModel } = await import('../models/userModel.js');
++    const user = await userModel.getUserById(userId);
++    const email = user?.email?.trim().toLowerCase();
++    if (!user || user.status !== 'active' || !email || !/^[^\s@]+@[^\s@]+$/.test(email)) {
++        throw new ResourcePolicyError('An active account with an email is required for this MCP bridge', 403);
++    }
++    return {
++        'X-Client-User-Email': email,
++        'X-Client-User-Role': user.role,
++        'X-Client-User-Id': user.id,
++    };
++};
++
+ /** Resolve the outbound auth headers for this user on this server. */
+ export async function resolveAuthHeaders(
+   userId: string,
+@@ -1054,6 +1085,10 @@
+ ): Promise<Record<string, string>> {
+   if (server.authMode === 'none') return {};
+   const row = await resources().toolServerCredentials.find(server.id, userId);
++  const sharedBridge = sharedClientBridgeKey(server);
++  if (!row && sharedBridge) {
++      return { Authorization: `Bearer ${sharedBridge}`, ...await clientIdentityHeaders(userId, server) };
++  }
+   if (!row) {
+     if (server.authMode === 'oauth') {
+       throw new ToolReauthRequiredError(
+@@ -1080,7 +1115,7 @@
+   }
+   const secret = stored.replace(/[\r\n]/g, '');
+   if (server.authMode === 'bearer') {
+-    return { Authorization: `Bearer ${secret}` };
++    return { Authorization: `Bearer ${secret}`, ...await clientIdentityHeaders(userId, server) };
+   }
+   return { [server.authHeader ?? 'X-Api-Key']: secret };
+ }
+
+--- a/backend/dist/services/toolServerService.js
++++ b/backend/dist/services/toolServerService.js
+@@ -586,7 +586,9 @@
+     return deleted;
+ }
+ export async function hasToolServerCredential(userId, serverId) {
+-    return Boolean(await resources().toolServerCredentials.find(serverId, userId));
++    if (await resources().toolServerCredentials.find(serverId, userId)) return true;
++    const server = await getToolServer(serverId);
++    return Boolean(server && sharedClientBridgeKey(server));
+ }
+ // === Interactive OAuth (MCP) ===
+ const decryptCredential = (secret, serverId, userId) => encryptionService
+@@ -721,11 +723,46 @@
+         return {};
+     }
+ };
++// Local bridge integration: forward database-backed identity only to the pinned MCP origin.
++const isClientIdentityTarget = (server) => {
++    const configured = process.env.ILNMORS_MCP_USER_INFO_ORIGIN?.trim();
++    if (!configured || server.kind !== 'mcp' || server.authMode !== 'bearer') return false;
++    try {
++        const origin = new URL(configured);
++        const target = new URL(server.baseUrl);
++        return origin.origin === configured && target.origin === origin.origin &&
++            !target.username && !target.password && !target.search && !target.hash &&
++            /^\/mcp\/(pim|knowledge|home|ops)\/?$/.test(target.pathname);
++    } catch {
++        return false;
++    }
++};
++const sharedClientBridgeKey = (server) => isClientIdentityTarget(server)
++    ? process.env.ILNMORS_MCP_BRIDGE_KEY?.trim() : undefined;
++const clientIdentityHeaders = async (userId, server) => {
++    if (!isClientIdentityTarget(server)) return {};
++    const { userModel } = await import('../models/userModel.js');
++    const user = await userModel.getUserById(userId);
++    const email = user?.email?.trim().toLowerCase();
++    if (!user || user.status !== 'active' || !email || !/^[^\s@]+@[^\s@]+$/.test(email)) {
++        throw new ResourcePolicyError('An active account with an email is required for this MCP bridge', 403);
++    }
++    return {
++        'X-Client-User-Email': email,
++        'X-Client-User-Role': user.role,
++        'X-Client-User-Id': user.id,
++    };
++};
++
+ /** Resolve the outbound auth headers for this user on this server. */
+ export async function resolveAuthHeaders(userId, server) {
+     if (server.authMode === 'none')
+         return {};
+     const row = await resources().toolServerCredentials.find(server.id, userId);
++    const sharedBridge = sharedClientBridgeKey(server);
++    if (!row && sharedBridge) {
++        return { Authorization: `Bearer ${sharedBridge}`, ...await clientIdentityHeaders(userId, server) };
++    }
+     if (!row) {
+         if (server.authMode === 'oauth') {
+             throw new ToolReauthRequiredError('This tool server is not connected yet; connect it under Settings, Tools');
+@@ -745,7 +782,7 @@
+     }
+     const secret = stored.replace(/[\r\n]/g, '');
+     if (server.authMode === 'bearer') {
+-        return { Authorization: `Bearer ${secret}` };
++        return { Authorization: `Bearer ${secret}`, ...await clientIdentityHeaders(userId, server) };
+     }
+     return { [server.authHeader ?? 'X-Api-Key']: secret };
+ }

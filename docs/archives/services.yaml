@@ -601,6 +601,63 @@ services:
               redirect_uris: ["/login/<strategy-uuid>/callback"]
               scopes: ["openid", "profile", "email"]
               auth_method: "client_secret_post"
+    # Libre WebUI, tried beside Open WebUI on 2026-12-01 and archived the same day (see README.md), in its team profile: PostgreSQL with pgvector, RustFS (S3),
+    # its own Valkey and the external durable worker. Quartermaster is an OpenAI-compatible
+    # connection and the MCP gateway per-user tool servers, both added in its settings.
+    librewebui:
+      units:
+        main:
+          release: "librewebui"
+          hosts: ["app"]
+          ai:
+            default_model: "qwen3.8-27b"
+          domain:
+            public: "librewebui"
+            internal: "librewebui.app"
+          # nodejs (uid 1001) in the image
+          subuid: 101000
+          ports:
+            http:
+              protocol: "tcp"
+              int: 8014
+              container: 3001
+          dependency:
+            web:
+              status: true
+            db:
+              status: true
+              type: "postgresql"
+              extensions: ["vector"]
+            s3:
+              status: true
+              buckets:
+                - name: "librewebui"
+                  # Libre WebUI lists and deletes object versions (startup orphan reconciliation).
+                  actions:
+                    bucket: ["ListBucket", "ListBucketVersions", "GetBucketLocation"]
+                    object: ["GetObject", "GetObjectVersion", "PutObject", "DeleteObject", "DeleteObjectVersion", "AbortMultipartUpload", "ListMultipartUploadParts"]
+            oidc:
+              status: true
+              redirect_uris: ["/api/auth/oauth/oidc/callback"]
+              scopes: ["openid", "profile", "groups", "email"]
+              # Libre WebUI sends the client secret in the token request body.
+              auth_method: "client_secret_post"
+              # Libre WebUI reads the user's name, email and groups only from the ID token, not from userinfo.
+              claims: ["email", "email_verified", "preferred_username", "name", "groups"]
+              pkce: true
+        worker:
+          release: "librewebui"
+          hosts: ["app"]
+          subuid: 101000
+        valkey:
+          release: "valkey"
+          hosts: ["app"]
+          subuid: 100998
+          ports:
+            tcp:
+              protocol: "tcp"
+              int: 6384
+              container: 6379
   packages:
     blocky:
       units:

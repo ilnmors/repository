@@ -1,0 +1,110 @@
+[Quadlet]
+DefaultDependencies=false
+
+[Unit]
+Description=Libre WebUI Web
+
+[Container]
+Image={{ containers_container_repository }}:{{ releases['containers'][target_container]['tag'] }}
+ContainerName=librewebui-web
+HostName=librewebui-web
+
+PublishPort={{ services['containers']['librewebui']['units']['main']['ports']['http']['int'] }}:{{ services['containers']['librewebui']['units']['main']['ports']['http']['container'] }}/{{ services['containers']['librewebui']['units']['main']['ports']['http']['protocol'] }}
+
+Volume={{ nodes[target_host]['paths']['home'] }}/containers/librewebui/data:/app/backend/data:rw
+Volume={{ nodes[target_host]['paths']['home'] }}/containers/librewebui/ssl:/etc/ssl/librewebui:ro
+# Local patches (releases.yaml patches; checked by check-patches.yaml)
+Volume={{ nodes[target_host]['paths']['home'] }}/containers/librewebui/patches/openaiCompat.js:/app/backend/dist/routes/openaiCompat.js:ro
+Volume={{ nodes[target_host]['paths']['home'] }}/containers/librewebui/patches/workRuntimeService.js:/app/backend/dist/services/workRuntimeService.js:ro
+Volume={{ nodes[target_host]['paths']['home'] }}/containers/librewebui/patches/simpleOidcOAuth.js:/app/backend/dist/services/simpleOidcOAuth.js:ro
+Volume={{ nodes[target_host]['paths']['home'] }}/containers/librewebui/patches/toolServerService.js:/app/backend/dist/services/toolServerService.js:ro
+
+# General
+Environment="TZ={{ site['timezone'] }}"
+Environment="NODE_ENV=production"
+Environment="PORT={{ services['containers']['librewebui']['units']['main']['ports']['http']['container'] }}"
+Environment="WEBUI_HOST=0.0.0.0"
+Environment="SERVE_FRONTEND=true"
+Environment="OPEN_BROWSER=false"
+Environment="DATA_DIR=/app/backend/data"
+Environment="PLUGINS_DIR=/app/backend/data/plugins"
+Environment="LOG_LEVEL=info"
+Environment="LOG_FORMAT=json"
+Environment="NODE_EXTRA_CA_CERTS=/etc/ssl/librewebui/{{ site['ca']['x509']['root']['certificate_file'] }}"
+Environment="BASE_URL=https://{{ services['containers']['librewebui']['units']['main']['domain']['public'] }}.{{ site['domain']['public'] }}"
+Environment="CORS_ORIGIN=https://{{ services['containers']['librewebui']['units']['main']['domain']['public'] }}.{{ site['domain']['public'] }}"
+Environment="TRUST_PROXY=2"
+Secret=LIBREWEBUI_JWT_SECRET,type=env,target=JWT_SECRET
+Secret=LIBREWEBUI_ENCRYPTION_KEY,type=env,target=ENCRYPTION_KEY
+
+# Team profile: PostgreSQL, S3, pgvector, Valkey and the external worker together
+Environment="LIBRE_PLATFORM_MODE=team"
+Environment="JOB_WORKER_MODE=external"
+
+# PostgreSQL
+Environment="DATABASE_BACKEND=postgres"
+Environment="DATABASE_SSL_MODE=verify-full"
+Secret=LIBREWEBUI_DATABASE_URL,type=env,target=DATABASE_URL
+
+# vector DB
+Environment="VECTOR_STORE_BACKEND=pgvector"
+
+# Valkey
+Environment="COORDINATION_BACKEND=redis"
+Environment="REDIS_URL=redis://host.containers.internal:{{ services['containers']['librewebui']['units']['valkey']['ports']['tcp']['int'] }}"
+
+# S3
+Environment="BLOB_STORE_BACKEND=s3"
+Environment="S3_ACCESS_KEY_ID=librewebui"
+Environment="S3_REGION=us-east-1"
+Environment="S3_BUCKET=librewebui"
+Environment="S3_ENDPOINT=https://{{ services['containers']['rustfs']['units']['main']['domain']['public'] }}.{{ site['domain']['public'] }}"
+Environment="S3_FORCE_PATH_STYLE=true"
+Secret=LIBREWEBUI_S3_SECRET_KEY,type=env,target=S3_SECRET_ACCESS_KEY
+
+# OIDC - Authelia
+# The first account on an empty database becomes the admin: sign in with Authelia right after the first deploy.
+# Registration stays closed afterwards; Authelia's admins group keeps the admin role on every login.
+Environment="ENABLE_SIGNUP=false"
+Environment="OIDC_ISSUER_URL=https://{{ services['containers']['authelia']['units']['main']['domain']['public'] }}.{{ site['domain']['public'] }}"
+Environment="OIDC_CLIENT_ID=librewebui"
+Environment="OIDC_DISPLAY_NAME=Authelia"
+Environment="OIDC_SCOPES=openid profile email groups"
+Environment="OIDC_GROUP_CLAIM=groups"
+Environment="OIDC_ADMIN_GROUPS=admins"
+Secret=LIBREWEBUI_OIDC_CLIENT_SECRET,type=env,target=OIDC_CLIENT_SECRET
+
+# AI backend server
+# Quartermaster is the OpenAI-compatible connection (no environment variable for it; set in Settings).
+Environment="DEFAULT_MODEL={{ services['containers']['librewebui']['units']['main']['ai']['default_model'] }}"
+# Full documents leave room for the 40k compaction threshold and an 8k reply in the 64k chat context.
+Environment="FULL_DOCUMENT_CONTEXT_MAX_TOKENS=32000"
+Environment="AGENT_CLI_MODELS_ENABLED=false"
+Environment="LIBRE_STRANDS_ACCESS=disabled"
+Environment="CODEX_OAUTH_MODELS_ENABLED=false"
+Environment="LIBRE_WORK_AGENTS_ACCESS=disabled"
+Environment="WORK_AGENT_TOOLCHAIN_VOLUME=off"
+Environment="WORK_STATUS_BLURB_MODEL=0"
+# Tool servers (the MCP gateway) for every user, as in Open WebUI; private addresses only for this host
+Environment="TOOLS_ACCESS_MODE=all-users"
+Environment="TOOLS_PRIVATE_NETWORK_ALLOWLIST=host.containers.internal"
+{% if containers_librewebui_mcp_enabled | default(false) %}
+# Local toolServerService patch: signed-in account identity, restricted to this MCP origin and its four domains.
+Environment="ILNMORS_MCP_USER_INFO_ORIGIN=http://host.containers.internal:{{ services['containers']['mcp']['units']['main']['ports']['mcp']['int'] }}"
+Secret=LIBREWEBUI_MCP_BRIDGE_KEY,type=env,target=ILNMORS_MCP_BRIDGE_KEY
+{% endif %}
+{% if target_host in services['containers']['searxng']['units']['main']['hosts'] %}
+Environment="SEARXNG_URL=http://host.containers.internal:{{ services['containers']['searxng']['units']['main']['ports']['http']['int'] }}"
+{% endif %}
+
+[Service]
+ExecStartPre=/usr/bin/nc -zv {{ services['containers']['rustfs']['units']['main']['domain']['public'] }}.{{ site['domain']['public'] }} {{ services['containers']['caddy']['units']['main']['ports']['https']['ext'] }}
+ExecStartPre=/usr/bin/nc -zv {{ services['containers']['authelia']['units']['main']['domain']['public'] }}.{{ site['domain']['public'] }} {{ services['containers']['caddy']['units']['main']['ports']['https']['ext'] }}
+ExecStartPre=/usr/bin/nc -zv {{ services['containers']['librewebui']['units']['main']['domain']['internal'] }}.{{ site['domain']['internal'] }} {{ services['containers']['librewebui']['units']['valkey']['ports']['tcp']['int'] }}
+ExecStartPre=/usr/bin/nc -zv {{ services['containers']['postgresql']['units']['main']['domain']['internal'] }}.{{ site['domain']['internal'] }} {{ services['containers']['postgresql']['units']['main']['ports']['tcp']['int'] }}
+Restart=always
+RestartSec=60s
+TimeoutStopSec=120
+
+[Install]
+WantedBy=default.target

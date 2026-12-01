@@ -190,3 +190,11 @@
       tags: ["wikijs"]
   when: target_host in services['containers']['wikijs']['units']['main']['hosts']
   tags: ["wikijs"]
+
+- name: Include the librewebui task
+  ansible.builtin.include_tasks:
+    file: "librewebui.yaml"
+    apply:
+      tags: ["librewebui"]
+  when: target_host in services['containers']['librewebui']['units']['main']['hosts']
+  tags: ["librewebui"]

@@ -1,0 +1,520 @@
+diff --git a/backend/src/routes/openaiCompat.ts b/backend/src/routes/openaiCompat.ts
+index 0e12651..c71eabc 100644
+--- a/backend/src/routes/openaiCompat.ts
++++ b/backend/src/routes/openaiCompat.ts
+@@ -35,6 +35,7 @@ import type {
+   ChatMessage,
+   GenerationOptions,
+   OllamaChatMessage,
++  ProviderToolSpec,
+ } from '../types/index.js';
+ import { createLogger } from '../utils/logger.js';
+ 
+@@ -92,10 +93,95 @@ router.get('/models', async (req: AuthenticatedRequest, res) => {
+ });
+ 
+ interface CompletionRequestMessage {
+-  role: 'system' | 'user' | 'assistant';
++  role: 'system' | 'user' | 'assistant' | 'tool';
+   content: string;
++  images?: string[];
++  tool_calls?: ChatMessage['tool_calls'];
++  tool_call_id?: string;
+ }
+ 
++const MAX_TOOLS = 128;
++const MAX_IMAGES_PER_MESSAGE = 16;
++
++// Local patch (ilnmors): OpenAI tool calling and image parts on /v1, forwarded
++// to provider plugins through the same tool wire state the native loop uses.
++const readToolCalls = (
++  value: unknown
++): ChatMessage['tool_calls'] | string | undefined => {
++  if (value === undefined || value === null) return undefined;
++  if (!Array.isArray(value)) return 'tool_calls must be an array';
++  const calls: NonNullable<ChatMessage['tool_calls']> = [];
++  for (const entry of value) {
++    const call = entry as {
++      id?: unknown;
++      type?: unknown;
++      function?: { name?: unknown; arguments?: unknown };
++    };
++    if (
++      !call ||
++      typeof call.id !== 'string' ||
++      !call.function ||
++      typeof call.function.name !== 'string'
++    ) {
++      return 'tool_calls entries need an id and a function name';
++    }
++    const args = call.function.arguments;
++    calls.push({
++      id: call.id,
++      type: 'function',
++      function: {
++        name: call.function.name,
++        arguments:
++          typeof args === 'string' ? args : JSON.stringify(args ?? {}),
++      },
++    });
++  }
++  return calls.length > 0 ? calls : undefined;
++};
++
++const readTools = (
++  body: Record<string, unknown>
++): ProviderToolSpec[] | string | undefined => {
++  const value = body.tools;
++  if (value === undefined || value === null) return undefined;
++  if (body.tool_choice === 'none') return undefined;
++  if (!Array.isArray(value)) return 'tools must be an array';
++  if (value.length > MAX_TOOLS) return `tools may hold at most ${MAX_TOOLS}`;
++  const tools: ProviderToolSpec[] = [];
++  for (const entry of value) {
++    const tool = entry as {
++      type?: unknown;
++      function?: {
++        name?: unknown;
++        description?: unknown;
++        parameters?: unknown;
++      };
++    };
++    if (
++      !tool ||
++      tool.type !== 'function' ||
++      !tool.function ||
++      typeof tool.function.name !== 'string' ||
++      !tool.function.name
++    ) {
++      return 'tools entries must be {type: "function", function: {name, ...}}';
++    }
++    tools.push({
++      name: tool.function.name,
++      ...(typeof tool.function.description === 'string'
++        ? { description: tool.function.description }
++        : {}),
++      ...(tool.function.parameters &&
++      typeof tool.function.parameters === 'object'
++        ? {
++            parameters: tool.function.parameters as Record<string, unknown>,
++          }
++        : {}),
++    });
++  }
++  return tools.length > 0 ? tools : undefined;
++};
++
+ const readMessages = (value: unknown): CompletionRequestMessage[] | string => {
+   if (!Array.isArray(value) || value.length === 0) {
+     return 'messages must be a non-empty array';
+@@ -106,29 +192,71 @@ const readMessages = (value: unknown): CompletionRequestMessage[] | string => {
+   const messages: CompletionRequestMessage[] = [];
+   for (const entry of value) {
+     if (!entry || typeof entry !== 'object') return 'messages are invalid';
+-    const { role, content } = entry as { role?: unknown; content?: unknown };
+-    if (role !== 'system' && role !== 'user' && role !== 'assistant') {
+-      return 'message roles must be system, user, or assistant';
++    const { role, content, tool_calls, tool_call_id } = entry as {
++      role?: unknown;
++      content?: unknown;
++      tool_calls?: unknown;
++      tool_call_id?: unknown;
++    };
++    if (
++      role !== 'system' &&
++      role !== 'user' &&
++      role !== 'assistant' &&
++      role !== 'tool'
++    ) {
++      return 'message roles must be system, user, assistant, or tool';
+     }
+-    // Multimodal content arrays: keep the text parts.
++    // Multimodal content arrays: keep the text parts and data-URL images.
+     let text: string;
++    const images: string[] = [];
+     if (typeof content === 'string') text = content;
++    else if (content === null || content === undefined) text = '';
+     else if (Array.isArray(content)) {
+-      text = content
+-        .map(part =>
+-          part &&
+-          typeof part === 'object' &&
+-          (part as { type?: unknown }).type === 'text' &&
+-          typeof (part as { text?: unknown }).text === 'string'
+-            ? ((part as { text: string }).text as string)
+-            : ''
+-        )
+-        .join('');
++      const parts: string[] = [];
++      for (const part of content) {
++        if (!part || typeof part !== 'object') continue;
++        const typed = part as {
++          type?: unknown;
++          text?: unknown;
++          image_url?: { url?: unknown } | string;
++        };
++        if (typed.type === 'text' && typeof typed.text === 'string') {
++          parts.push(typed.text);
++        } else if (typed.type === 'image_url') {
++          const url =
++            typeof typed.image_url === 'string'
++              ? typed.image_url
++              : typed.image_url?.url;
++          if (typeof url === 'string' && url.startsWith('data:image/')) {
++            if (images.length >= MAX_IMAGES_PER_MESSAGE) {
++              return `a message may hold at most ${MAX_IMAGES_PER_MESSAGE} images`;
++            }
++            images.push(url);
++          } else {
++            return 'image_url parts must be data:image/... URLs';
++          }
++        }
++      }
++      text = parts.join('');
+     } else return 'message content must be a string';
+     if (text.length > MAX_MESSAGE_CONTENT_CHARS) {
+       return 'message content is too long';
+     }
+-    messages.push({ role, content: text });
++    const calls = readToolCalls(tool_calls);
++    if (typeof calls === 'string') return calls;
++    if (calls && role !== 'assistant') {
++      return 'only assistant messages may carry tool_calls';
++    }
++    if (role === 'tool' && typeof tool_call_id !== 'string') {
++      return 'tool messages need a tool_call_id';
++    }
++    messages.push({
++      role,
++      content: text,
++      ...(images.length > 0 ? { images } : {}),
++      ...(calls ? { tool_calls: calls } : {}),
++      ...(role === 'tool' ? { tool_call_id: tool_call_id as string } : {}),
++    });
+   }
+   return messages;
+ };
+@@ -202,8 +330,21 @@ router.post(
+         sendError(res, 400, options);
+         return;
+       }
++      const tools = readTools(body);
++      if (typeof tools === 'string') {
++        sendError(res, 400, tools);
++        return;
++      }
+       const stream = body.stream === true;
+       const userId = userIdOf(req);
++      const needsPlugin =
++        !!tools ||
++        messages.some(
++          message =>
++            message.role === 'tool' ||
++            !!message.tool_calls ||
++            !!message.images
++        );
+ 
+       let target;
+       try {
+@@ -225,9 +366,17 @@ router.post(
+         );
+         return;
+       }
++      if (needsPlugin && !target.activePlugin) {
++        sendError(
++          res,
++          400,
++          'tools, tool messages and images are supported only for provider-plugin models'
++        );
++        return;
++      }
+ 
+       const ollamaMessages: OllamaChatMessage[] = messages.map(message => ({
+-        role: message.role,
++        role: message.role as 'system' | 'user' | 'assistant',
+         content: message.content,
+       }));
+       const timestamp = Date.now();
+@@ -236,11 +385,78 @@ router.post(
+         role: message.role,
+         content: message.content,
+         timestamp,
++        ...(message.images ? { images: message.images } : {}),
++        ...(message.tool_calls ? { tool_calls: message.tool_calls } : {}),
++        ...(message.tool_call_id
++          ? { tool_call_id: message.tool_call_id }
++          : {}),
+       }));
++      const pluginOptions = {
++        ...(target.mergedOptions as GenerationOptions),
++        ...(tools ? { tools } : {}),
++      } as GenerationOptions;
+ 
+       const completionId = `chatcmpl-${randomUUID()}`;
+       const created = Math.floor(timestamp / 1000);
+ 
++      if (!stream && needsPlugin && target.activePlugin) {
++        let content = '';
++        const toolCalls: Array<Record<string, unknown>> = [];
++        let usage: { prompt_tokens: number; completion_tokens: number } | null =
++          null;
++        for await (const chunk of pluginService.executePluginStreamRequest(
++          target.actualModelName,
++          pluginMessages,
++          pluginOptions,
++          userId,
++          target.activePlugin.id,
++          controller.signal
++        )) {
++          if (chunk.type === 'content' && chunk.content) {
++            content += chunk.content;
++          } else if (chunk.type === 'tool_call' && chunk.toolCall) {
++            toolCalls.push({
++              id: chunk.toolCall.id,
++              type: 'function',
++              function: {
++                name: chunk.toolCall.name,
++                arguments: chunk.toolCall.arguments,
++              },
++            });
++          } else if (chunk.type === 'usage' && chunk.usage) {
++            usage = {
++              prompt_tokens: chunk.usage.promptTokens ?? 0,
++              completion_tokens: chunk.usage.completionTokens ?? 0,
++            };
++          }
++        }
++        if (controller.signal.aborted) return;
++        res.json({
++          id: completionId,
++          object: 'chat.completion',
++          created,
++          model: target.actualModelName,
++          choices: [
++            {
++              index: 0,
++              message: {
++                role: 'assistant',
++                content: content || (toolCalls.length > 0 ? null : ''),
++                ...(toolCalls.length > 0 ? { tool_calls: toolCalls } : {}),
++              },
++              finish_reason: toolCalls.length > 0 ? 'tool_calls' : 'stop',
++            },
++          ],
++          usage: {
++            prompt_tokens: usage?.prompt_tokens ?? 0,
++            completion_tokens: usage?.completion_tokens ?? 0,
++            total_tokens:
++              (usage?.prompt_tokens ?? 0) + (usage?.completion_tokens ?? 0),
++          },
++        });
++        return;
++      }
++
+       if (!stream) {
+         const result = await chatGenerationService.executeNonStreaming({
+           target,
+@@ -295,18 +511,34 @@ router.post(
+         );
+       };
+       writeChunk({ role: 'assistant' });
++      let streamedToolCalls = 0;
+       try {
+         if (target.activePlugin) {
+           for await (const chunk of pluginService.executePluginStreamRequest(
+             target.actualModelName,
+             pluginMessages,
+-            target.mergedOptions as GenerationOptions,
++            pluginOptions,
+             userId,
+             target.activePlugin.id,
+             controller.signal
+           )) {
+             if (chunk.type === 'content' && chunk.content) {
+               writeChunk({ content: chunk.content });
++            } else if (chunk.type === 'tool_call' && chunk.toolCall) {
++              writeChunk({
++                tool_calls: [
++                  {
++                    index: streamedToolCalls,
++                    id: chunk.toolCall.id,
++                    type: 'function',
++                    function: {
++                      name: chunk.toolCall.name,
++                      arguments: chunk.toolCall.arguments,
++                    },
++                  },
++                ],
++              });
++              streamedToolCalls += 1;
+             }
+           }
+         } else {
+@@ -330,7 +562,7 @@ router.post(
+             { userId }
+           );
+         }
+-        writeChunk({}, 'stop');
++        writeChunk({}, streamedToolCalls > 0 ? 'tool_calls' : 'stop');
+         res.write('data: [DONE]\n\n');
+         res.end();
+       } catch (error) {
+diff --git a/scripts/test-openai-compat.mjs b/scripts/test-openai-compat.mjs
+index 34f6a92..4d45e8f 100644
+--- a/scripts/test-openai-compat.mjs
++++ b/scripts/test-openai-compat.mjs
+@@ -183,11 +183,30 @@ test('POST /v1/chat/completions validates its request body', async () => {
+     method: 'POST',
+     body: JSON.stringify({
+       model: 'm',
+-      messages: [{ role: 'tool', content: 'x' }],
++      messages: [{ role: 'function', content: 'x' }],
+     }),
+   });
+   assert.equal(badRole.status, 400);
+ 
++  const toolWithoutId = await call('/chat/completions', {
++    method: 'POST',
++    body: JSON.stringify({
++      model: 'm',
++      messages: [{ role: 'tool', content: 'x' }],
++    }),
++  });
++  assert.equal(toolWithoutId.status, 400);
++
++  const badTools = await call('/chat/completions', {
++    method: 'POST',
++    body: JSON.stringify({
++      model: 'm',
++      messages: [{ role: 'user', content: 'x' }],
++      tools: [{ type: 'retrieval' }],
++    }),
++  });
++  assert.equal(badTools.status, 400);
++
+   const badTemperature = await call('/chat/completions', {
+     method: 'POST',
+     body: JSON.stringify({
+@@ -313,3 +332,122 @@ test('API tokens with the chat scope may call /v1; others may not', async () =>
+   assert.ok(resolvedChat.scopes.includes('chat'));
+   assert.ok(!resolvedNotes.scopes.includes('chat'));
+ });
++
++// Local patch (ilnmors): tool calling and image parts through provider plugins.
++const pluginTarget = model => ({
++  actualModelName: model,
++  mergedOptions: {},
++  activePlugin: { id: 'acme', type: 'chat', model_map: [model] },
++  pluginVariables: {},
++});
++const weatherTool = {
++  type: 'function',
++  function: {
++    name: 'get_weather',
++    description: 'Weather for a city',
++    parameters: { type: 'object', properties: { city: { type: 'string' } } },
++  },
++};
++
++test('tools reach the plugin and tool calls come back (non-streaming)', async () => {
++  const originalPluginStream = pluginService.executePluginStreamRequest;
++  chatGenerationService.prepareGenerationTarget = async model => pluginTarget(model);
++  let seen;
++  pluginService.executePluginStreamRequest = async function* (model, messages, options) {
++    seen = { model, messages, options };
++    yield {
++      type: 'tool_call',
++      toolCall: { id: 'call_1', name: 'get_weather', arguments: '{"city":"Seoul"}' },
++    };
++    yield { type: 'usage', usage: { promptTokens: 5, completionTokens: 3, totalTokens: 8 } };
++  };
++  try {
++    const response = await call('/chat/completions', {
++      method: 'POST',
++      body: JSON.stringify({
++        model: 'acme-large',
++        messages: [
++          { role: 'user', content: [
++            { type: 'text', text: 'weather?' },
++            { type: 'image_url', image_url: { url: 'data:image/png;base64,AAAA' } },
++          ] },
++          { role: 'assistant', content: null, tool_calls: [
++            { id: 'call_0', type: 'function', function: { name: 'get_weather', arguments: '{"city":"Busan"}' } },
++          ] },
++          { role: 'tool', tool_call_id: 'call_0', content: 'sunny' },
++        ],
++        tools: [weatherTool],
++      }),
++    });
++    assert.equal(response.status, 200);
++    const payload = await response.json();
++    assert.equal(payload.choices[0].finish_reason, 'tool_calls');
++    assert.equal(payload.choices[0].message.content, null);
++    assert.deepEqual(payload.choices[0].message.tool_calls, [
++      { id: 'call_1', type: 'function', function: { name: 'get_weather', arguments: '{"city":"Seoul"}' } },
++    ]);
++    assert.deepEqual(payload.usage, { prompt_tokens: 5, completion_tokens: 3, total_tokens: 8 });
++    assert.deepEqual(seen.options.tools, [
++      { name: 'get_weather', description: 'Weather for a city', parameters: weatherTool.function.parameters },
++    ]);
++    assert.deepEqual(seen.messages[0].images, ['data:image/png;base64,AAAA']);
++    assert.equal(seen.messages[0].content, 'weather?');
++    assert.equal(seen.messages[1].tool_calls[0].id, 'call_0');
++    assert.equal(seen.messages[2].role, 'tool');
++    assert.equal(seen.messages[2].tool_call_id, 'call_0');
++  } finally {
++    pluginService.executePluginStreamRequest = originalPluginStream;
++  }
++});
++
++test('streamed tool calls use delta.tool_calls and finish with tool_calls', async () => {
++  const originalPluginStream = pluginService.executePluginStreamRequest;
++  chatGenerationService.prepareGenerationTarget = async model => pluginTarget(model);
++  pluginService.executePluginStreamRequest = async function* () {
++    yield { type: 'content', content: 'Checking. ' };
++    yield { type: 'tool_call', toolCall: { id: 'call_a', name: 'get_weather', arguments: '{"city":"Seoul"}' } };
++    yield { type: 'tool_call', toolCall: { id: 'call_b', name: 'get_weather', arguments: '{"city":"Jeju"}' } };
++  };
++  try {
++    const response = await call('/chat/completions', {
++      method: 'POST',
++      body: JSON.stringify({
++        model: 'acme-large',
++        messages: [{ role: 'user', content: 'weather?' }],
++        tools: [weatherTool],
++        stream: true,
++      }),
++    });
++    assert.equal(response.status, 200);
++    const frames = (await response.text()).split('\n\n').filter(Boolean).map(f => f.replace(/^data: /, ''));
++    assert.equal(frames.at(-1), '[DONE]');
++    const parsed = frames.slice(0, -1).map(f => JSON.parse(f));
++    const calls = parsed.flatMap(chunk => chunk.choices[0].delta.tool_calls ?? []);
++    assert.deepEqual(calls.map(c => [c.index, c.id, c.function.name]), [
++      [0, 'call_a', 'get_weather'],
++      [1, 'call_b', 'get_weather'],
++    ]);
++    assert.equal(parsed.at(-1).choices[0].finish_reason, 'tool_calls');
++  } finally {
++    pluginService.executePluginStreamRequest = originalPluginStream;
++  }
++});
++
++test('tools on a model without a provider plugin are refused', async () => {
++  chatGenerationService.prepareGenerationTarget = async model => ({
++    actualModelName: model,
++    mergedOptions: {},
++    activePlugin: null,
++    pluginVariables: {},
++  });
++  const response = await call('/chat/completions', {
++    method: 'POST',
++    body: JSON.stringify({
++      model: 'llama-local',
++      messages: [{ role: 'user', content: 'x' }],
++      tools: [weatherTool],
++    }),
++  });
++  assert.equal(response.status, 400);
++});
++

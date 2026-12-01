@@ -1,0 +1,18 @@
+diff --git a/backend/src/services/workRuntimeService.ts b/backend/src/services/workRuntimeService.ts
+index c5c4462..3f86fdf 100644
+--- a/backend/src/services/workRuntimeService.ts
++++ b/backend/src/services/workRuntimeService.ts
+@@ -976,6 +976,13 @@ export class WorkRuntimeService {
+       // An external worker must never hand unfinished destructive recovery to
+       // an unfenced background retry after releasing the global startup lease.
+       if (this.recoveryInventory !== undefined && result.failed === 0) {
++        // Local patch (ilnmors): with no Work task on record and no reachable
++        // runtime (no Docker socket), nothing can need recovery; finish instead
++        // of failing every external-worker start.
++        if (tasks.length === 0 && !(await this.isRuntimeAvailable())) {
++          this.recoveryInventory = undefined;
++          return result;
++        }
+         return { ...result, failed: 1 };
+       }
+     } else {
