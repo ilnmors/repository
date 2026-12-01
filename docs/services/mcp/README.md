@@ -1,6 +1,6 @@
 # MCP gateway
 
-The gateway source is maintained in `ilnmors/mcp`. Ansible builds the source tag selected in `ansible/inventory/group_vars/repository/releases.yaml`; changing the inventory version does not publish that tag. The selected release is 0.4.1 (source tag `v0.4.1`); the tag must be published before a normal deployment.
+The gateway source is maintained in `ilnmors/mcp`. Ansible builds the source tag selected in `ansible/inventory/group_vars/repository/releases.yaml`; changing the inventory version does not publish that tag. The selected release is 0.4.2 (source tag `v0.4.2`); the tag must be published before a normal deployment.
 
 ## Agent access keys
 
@@ -48,10 +48,6 @@ Latest source verification:272tests passed. Direct app verification includes act
 
 From 0.4.1, with the database configured the gateway accepts only stored access-key records; `secrets.mcp.auth_token` alone no longer authenticates. The value Open WebUI already uses (`secrets.mcp.auth_token`, as `openwebui_api_key` is unset) was imported on 2026-12-01 as a bridge record (`imported-…`, owner il, all four domains, read and write), so Open WebUI needs no change. To move Open WebUI to a newly issued bridge key, issue it in the UI, store it as `secrets.mcp.openwebui_api_key`, re-run the Open WebUI play and revoke the imported record. Other existing values are imported in the container with `ilnmors-mcp-import-key` (key on stdin).
 
-## Client identity header change (local source delta)
+## 0.4.2: client identity headers
 
-Forwarded identity uses only `X-Client-User-Email`, `X-Client-User-Role`, `X-Client-User-Name` and `X-Client-User-Id`. Old Open WebUI header names are not accepted. Bridge keys authenticate the trusted client; the client must supply its signed-in user's identity. Personal access keys continue using their stored owner and role. Open WebUI sends the new names through supported environment variables (`docs/services/openwebui/README.md`). The Libre WebUI trial sent them through a local patch; it is archived in `docs/archives/services/librewebui/`.
-
-The source tree now contains this change in commit `0f04d1b` (created by a concurrent session during this work); the selected source tag remains `v0.4.1` and does not include it. `build/client-user-headers.py` applies the exact header-name delta to the pinned v0.4.1 package during an Ansible build and stops if the expected old source locations change. The five modified runtime modules were compared byte-for-byte with the tested source tree. Update/remove that build transform when explicitly publishing and selecting a source release that includes the change.
-
-The direct 2026-12-01 deployment uses `localhost/mcp:0.4.1-client-user-headers`, built without network from the existing `ilnmors.internal/app/mcp:0.4.1` image plus this transform. The live Quadlet selects that local candidate. Ansible's normal build path remains `ilnmors.internal/app/mcp:0.4.1` with the same transform; running the full role will restore that configured image name. This deployment session performed no source commit, tag, push or image publication.
+Forwarded identity uses only `X-Client-User-Email`, `X-Client-User-Role`, `X-Client-User-Name` and `X-Client-User-Id`. Old Open WebUI header names are not accepted. Bridge keys authenticate the trusted client; the client must supply its signed-in user's identity. Personal access keys continue using their stored owner and role. Open WebUI sends the new names through supported environment variables (`docs/services/openwebui/README.md`). The change is in source tag `v0.4.2` (`0f04d1b`, release `7464168`), which `releases.yaml` selects; the temporary build transform used before the tag existed was removed.

@@ -12,10 +12,6 @@ RUN groupadd --gid 1000 mcp \
     && useradd --uid 1000 --gid 1000 --create-home --shell /usr/sbin/nologin mcp \
     && pip install --no-cache-dir "{{ releases['containers']['mcp']['build']['source']['repository'] }}/archive/refs/tags/${MCP_TAG}.tar.gz"
 
-# Local source delta until the client-header changes have an explicitly published source tag.
-COPY client-user-headers.py /tmp/client-user-headers.py
-RUN python /tmp/client-user-headers.py
-
 USER 1000:1000
 EXPOSE 8090 8091
 

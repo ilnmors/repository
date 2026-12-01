@@ -302,14 +302,14 @@ releases:
     mcp:
       name: "mcp"
       repository: "docker.io/library/python"
-      tag: "0.4.1"
+      tag: "0.4.2"
       build:
         status: true
         base:
           tag: "3.13-slim"
         source:
           repository: "https://github.com/ilnmors/mcp"
-          tag: "v0.4.1"
+          tag: "v0.4.2"
     openwebui:
       name: "openwebui"
       repository: "ghcr.io/open-webui/open-webui"
