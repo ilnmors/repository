@@ -95,6 +95,18 @@ identity_providers:
       access_token: '1h'
       id_token: '1h'
       refresh_token: '720h'
+{% set claims_clients = containers_authelia_oidc_clients | selectattr('oidc.claims', 'defined') | list %}
+{% if (claims_clients | length) > 0 %}
+    # Clients that read profile claims only from the ID token (not from userinfo) get them there.
+    claims_policies:
+{% for client in claims_clients %}
+      {{ client['name'] }}:
+        id_token:
+{% for claim in client['oidc']['claims'] %}
+          - '{{ claim }}'
+{% endfor %}
+{% endfor %}
+{% endif %}
     clients:
 {% for client in containers_authelia_oidc_clients %}
       - client_id: '{{ client['name'] }}'
@@ -123,5 +135,8 @@ identity_providers:
         access_token_signed_response_alg: 'none'
         userinfo_signed_response_alg: 'none'
         token_endpoint_auth_method: '{{ client['oidc']['auth_method'] }}'
+{% if client['oidc']['claims'] is defined %}
+        claims_policy: '{{ client['name'] }}'
+{% endif %}
 {% endfor %}
 {% endif %}
