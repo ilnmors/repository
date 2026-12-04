@@ -109,7 +109,7 @@ releases:
     opencode:
       source: "github"
       name: "opencode"
-      version: "2.4.1"
+      version: "2.4.3"
     kopia:
       source: "github"
       name: "kopia"
@@ -141,7 +141,7 @@ releases:
     rustfs:
       name: "rustfs"
       repository: "docker.io/rustfs/rustfs"
-      tag: "1.0.6"
+      tag: "1.0.7"
     postgresql:
       name: "postgresql"
       repository: "docker.io/library/postgres"
@@ -154,7 +154,7 @@ releases:
     mariadb:
       name: "mariadb"
       repository: "docker.io/library/mariadb"
-      tag: "13.0.2"
+      tag: "13.1.2"
     ldap:
       name: "ldap"
       repository: "docker.io/lldap/lldap"
@@ -171,7 +171,7 @@ releases:
     loki:
       name: "loki"
       repository: "docker.io/grafana/loki"
-      tag: "3.7.10"
+      tag: "3.7.11"
     grafana:
       name: "grafana"
       repository: "docker.io/grafana/grafana"
@@ -202,7 +202,7 @@ releases:
     valkey:
       name: "valkey"
       repository: "docker.io/valkey/valkey"
-      tag: "9.2.0"
+      tag: "9.2.1"
     linkding:
       name: "linkding"
       repository: "ghcr.io/sissbruecker/linkding"
@@ -226,7 +226,7 @@ releases:
     snappymail:
       name: "snappymail"
       repository: "ghcr.io/the-djmaze/snappymail"
-      tag: "v3.1.4-1"
+      tag: "v3.2.1"
     mastodon:
       name: "mastodon"
       repository: "ghcr.io/mastodon/mastodon"
@@ -291,7 +291,7 @@ releases:
     quartermaster:
       name: "quartermaster"
       repository: "ghcr.io/quartermaster-labs/quartermaster"
-      tag: "v1.10.1"
+      tag: "v1.11.0"
       # Rebuilt on a newer Ubuntu with the Mesa Vulkan drivers (upstream ships the loader only). Both backends come
       # from their own releases instead of the copies bundled upstream, so they follow llama.cpp and sd.cpp directly.
       build:
@@ -299,14 +299,14 @@ releases:
         base:
           tag: "26.04"
         llama_server:
-          tag: "b12721"
+          tag: "b12774"
         sd_server:
-          tag: "master-1127-79dc7ca"
+          tag: "master-1173-95bb623"
         # Strata serves Qwen3.8-Flash-Next with the experts streamed from RAM; its self-contained engine (HIP, bundled
         # ROCm libraries) and launcher are copied from the release image, built for the RX 7900 XT (gfx110x).
         strata:
           repository: "ghcr.io/niko1221/strata"
-          tag: "0.2.21-rocm-gfx110x"
+          tag: "0.2.24-rocm-gfx110x"
           # Local patch applied while the image is built (templates/quartermaster/build/Containerfile.j2), not mounted:
           # sed makes the launcher serve on loopback (--access local) and keep its state in /data/strata. The build
           # checks the result with grep and stops when the text it replaces is gone, so no upstream_sha256 here.
@@ -315,7 +315,7 @@ releases:
     searxng:
       name: "searxng"
       repository: "docker.io/searxng/searxng"
-      tag: "2026.11.23-a7163d091"
+      tag: "2026.12.1-21ec6283b"
     openterminal:
       name: "openterminal"
       repository: "ghcr.io/open-webui/open-terminal"
@@ -348,16 +348,16 @@ releases:
     sure:
       name: "sure"
       repository: "ghcr.io/we-promise/sure"
-      tag: "0.7.6-hotfix.2"
+      tag: "0.7.7"
     readur:
       name: "readur"
       repository: "ghcr.io/readur/readur"
-      tag: "3.1.4"
+      tag: "3.1.5"
     tandoor:
       name: "tandoor"
       repository: "docker.io/vabene1111/recipes"
-      tag: "2.7.8"
+      tag: "2.7.9"
     homepage:
       name: "homepage"
       repository: "docker.io/gethomepage/homepage"
-      tag: "v2.8.0"
+      tag: "v2.9.1"

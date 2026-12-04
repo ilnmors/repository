@@ -101,6 +101,59 @@
   ansible.builtin.include_tasks:
     file: "deploy.yaml"
 
+- name: Check the sure migration marker
+  ansible.builtin.stat:
+    path: "{{ nodes[target_host]['paths']['data'] }}/containers/sure/.migrated_{{ releases['containers']['sure']['tag'] }}"
+  register: containers_sure_migrated_marker
+
+- name: Migrate the sure database before starting the replacement processes
+  when: not containers_sure_migrated_marker['stat']['exists']
+  block:
+    - name: Create the sure migration marker directory
+      ansible.builtin.file:
+        path: "{{ nodes[target_host]['paths']['data'] }}/containers/sure"
+        state: directory
+        mode: "0700"
+
+    - name: Stop the sure web and worker
+      ansible.builtin.systemd_service:
+        scope: user
+        name: "{{ item }}"
+        state: stopped
+      loop:
+        - sure-web.service
+        - sure-worker.service
+
+    - name: Prepare the sure database with the existing encryption key
+      containers.podman.podman_container:
+        name: sure_migrate
+        image: "{{ containers_container_repository }}:{{ releases['containers']['sure']['tag'] }}"
+        command: bundle exec rails db:prepare security:backfill_encryption[100,0]
+        state: started
+        rm: true
+        detach: false
+        env:
+          SELF_HOSTED: "true"
+          POSTGRES_USER: sure
+          POSTGRES_DB: sure_db
+          DB_HOST: "{{ services['containers']['postgresql']['units']['main']['domain']['internal'] }}.{{ site['domain']['internal'] }}"
+          DB_PORT: "{{ services['containers']['postgresql']['units']['main']['ports']['tcp']['int'] }}"
+          PGSSLMODE: verify-full
+          PGSSLROOTCERT: "/etc/ssl/sure/{{ site['ca']['x509']['root']['certificate_file'] }}"
+          REDIS_URL: "redis://host.containers.internal:{{ services['containers']['sure']['units']['valkey']['ports']['tcp']['int'] }}/1"
+        secrets:
+          - SURE_SECRET_KEY_BASE,type=env,target=SECRET_KEY_BASE
+          - SURE_POSTGRES_PASSWORD,type=env,target=POSTGRES_PASSWORD
+        volume:
+          - "{{ nodes[target_host]['paths']['home'] }}/containers/sure/ssl:/etc/ssl/sure:ro"
+      no_log: true
+
+    - name: Record the completed sure migration
+      ansible.builtin.file:
+        path: "{{ nodes[target_host]['paths']['data'] }}/containers/sure/.migrated_{{ releases['containers']['sure']['tag'] }}"
+        state: touch
+        mode: "0600"
+
 - name: Deploy the container files
   ansible.builtin.template:
     src: "sure/{{ item }}.j2"
