@@ -190,7 +190,7 @@ nodes:
         pin: []
         emulator: []
         shares: 1024
-      memory: "48G"
+      memory: "50G"
       gpu:
         type: "vfio"
         # The GPUs and the audio functions that reset with them (hardwares.vmm.audio) go to this VM together.
