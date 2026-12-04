@@ -43,7 +43,8 @@ models:
   # Qwen4-35B-A3B uncensored Q8_0 (Strata) on the RX 7900 XT since 2026-12-05, replacing Qwen3.8-Flash-Next IQ3_XXS
   # (models.archive.yaml). Strata PR #7774 + #7797 + #7810 engine built for gfx1100/q4_lite in strata-data/engines,
   # started from its own run config (strata-qwen4-35b-a3b.json, with the CPU vision reader): mmap experts with a RAM copy of the rest, six expert
-  # workers, the DFlash2 drafter (8-token windows, block-input taps), 512K context with 32K of K/V in VRAM. About 90 tok/s.
+  # workers, adaptive VRAM swaps and an expert profile learned from use (as Flash-Next ran), the DFlash2 drafter
+  # (8-token windows, block-input taps), 512K context with 32K of K/V in VRAM.
   # Han + kana logit_bias -4 on the shared tokenizer.
 {% set qwen_bias_ids = (lookup('ansible.builtin.file', role_path ~ '/templates/quartermaster/han-token-ids.json') | from_json)
                      + (lookup('ansible.builtin.file', role_path ~ '/templates/quartermaster/kana-token-ids.json') | from_json) %}

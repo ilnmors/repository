@@ -12,8 +12,9 @@
     "--max-context", "524288", "--kv-resident", "32768", "--kv", "int8",
     "--pool-workers", "6",
     "--mmap-experts", "--resident-cpu-experts",
-    "--adapt-every", "0", "--pcie-frac", "0",
+    "--adapt-every", "1", "--adapt-swaps", "80", "--adapt-decay", "0.97", "--pcie-frac", "0",
     "--expert-profile", "/data/strata/profile-qwen4-q8.bin",
+    "--expert-profile-save", "/data/strata/profile-qwen4-q8.bin", "--expert-profile-save-every", "1",
     "--draft", "dflash2", "--draft-model", "/data/strata/Strata-data/dflash2/qwen4-35b-a3b-dflash2.q8_0.pack",
     "--draft-fallback", "none", "--spec", "8", "--draft-conf", "0.7"
   ],
