@@ -1,0 +1,32 @@
+{% set m = releases['containers']['mastodon'] %}
+FROM {{ m['repository'] }}:{{ m['tag'] }} AS upstream
+
+# Stage 1: Rebuild the Vite frontend bundle with local patches:
+# - status_list_container.js: keep direct (Messages) posts visible in Home and Profile timelines.
+# - direct_timeline/index.tsx: show the full direct status stream with inline media instead of collapsed conversation rows.
+FROM docker.io/library/node:{{ m['build']['node']['tag'] }} AS assets
+WORKDIR /opt/mastodon
+COPY --from=upstream /opt/mastodon /opt/mastodon
+RUN set -eu; \
+{% for patch in m['build']['frontend_patches'] %}
+    echo "{{ patch['upstream_sha256'] }}  {{ patch['path'] }}" | sha256sum -c -; \
+{% endfor %}
+    true
+{% for patch in m['build']['frontend_patches'] %}
+COPY patches/{{ patch['source'] }} {{ patch['path'] }}
+{% endfor %}
+RUN corepack enable && \
+    yarn install --immutable && \
+    NODE_ENV=production yarn build:production
+
+# Stage 2: Bake all local Ruby patches and rebuilt frontend assets directly into ilnmors.internal/app/mastodon.
+FROM upstream
+RUN set -eu; \
+{% for patch in m['build']['backend_patches'] %}
+    echo "{{ patch['upstream_sha256'] }}  {{ patch['path'] }}" | sha256sum -c -; \
+{% endfor %}
+    true
+{% for patch in m['build']['backend_patches'] %}
+COPY patches/{{ patch['path'] | basename }} {{ patch['path'] }}
+{% endfor %}
+COPY --from=assets /opt/mastodon/public/packs /opt/mastodon/public/packs

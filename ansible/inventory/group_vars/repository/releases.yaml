@@ -230,23 +230,40 @@ releases:
     mastodon:
       name: "mastodon"
       repository: "ghcr.io/mastodon/mastodon"
-      tag: "v4.7.6"
-      # Local patches mounted over the image (roles/containers/templates/mastodon/patches/<file name>): animated WebP stays animated
-      # WebP, GIF uploads become WebP instead of an MP4 gifv, uploads may be larger (50 MB images, 1 GB videos), and
-      # videos uploaded through v1 are processed in the background, the post being removed if that processing fails.
-      # The playbook stops when the image's own copy no longer has the SHA256 a patch was made from, so a new tag
-      # forces a review.
-      patches:
-        - path: "/opt/mastodon/lib/paperclip/vips_lazy_thumbnail.rb"
-          upstream_sha256: "de7655d90db41a5da3a49c81e46c44eead1da5bf8c02c90ac69bd32ca8e88e96"
-        - path: "/opt/mastodon/app/models/media_attachment.rb"
-          upstream_sha256: "b300e5222b088a890a52330ae84745c0b534820262de3bc1578ccc3bc1ae9219"
-        - path: "/opt/mastodon/app/controllers/api/v1/media_controller.rb"
-          upstream_sha256: "7ffd756cab006af2be85bd71b062ba47cbd843fc4f039fbfbd6a91dc9eaed213"
-        - path: "/opt/mastodon/app/services/post_status_service.rb"
-          upstream_sha256: "1e709114350d998dd93ce7d606eab4d6d4ffca3ea120bdf6913c29afef6b5dce"
-        - path: "/opt/mastodon/app/workers/post_process_media_worker.rb"
-          upstream_sha256: "a605d5c1ad866513fbcd67e5c67bf3d7731d18907c637746adea3d4d80f011a2"
+      tag: "v5.0.0"
+      # Custom build (ilnmors.internal/app/mastodon): bakes all local Ruby and frontend patches directly into the image
+      # (roles/containers/templates/mastodon/build/). Each file's upstream SHA256 is verified during the image build so a
+      # new Mastodon tag forces a patch review before building.
+      # Patches: animated WebP stays animated WebP, GIF uploads become WebP, larger uploads (50 MB images, 1 GB videos),
+      # v1 video background processing, and direct (Messages) posts visible in Home/Profile + full stream in Messages.
+      build:
+        status: true
+        node:
+          tag: "24-bookworm"
+        frontend_patches:
+          - path: "/opt/mastodon/app/javascript/mastodon/features/ui/containers/status_list_container.js"
+            source: "status_list_container.js"
+            upstream_sha256: "f25e9e5f42d578f13b90e74ee50db6ba9bba6e3d8420a2d7562226e5e9a0ddb6"
+          - path: "/opt/mastodon/app/javascript/mastodon/features/direct_timeline/index.tsx"
+            source: "direct_timeline_index.tsx"
+            upstream_sha256: "0109aad58f42dab11f72208377bcc7809410193d7f31c71da85e81fe5c30e60d"
+        backend_patches:
+          - path: "/opt/mastodon/lib/paperclip/vips_lazy_thumbnail.rb"
+            upstream_sha256: "de7655d90db41a5da3a49c81e46c44eead1da5bf8c02c90ac69bd32ca8e88e96"
+          - path: "/opt/mastodon/app/models/media_attachment.rb"
+            upstream_sha256: "2fb06086a371cc1a567d0b5e5d5423bccd7686aff209c5778c3c56845d6d1609"
+          - path: "/opt/mastodon/app/controllers/api/v1/media_controller.rb"
+            upstream_sha256: "7ffd756cab006af2be85bd71b062ba47cbd843fc4f039fbfbd6a91dc9eaed213"
+          - path: "/opt/mastodon/app/services/post_status_service.rb"
+            upstream_sha256: "3f61d6c6d5fb174b0cc1d61f9dedf89ea645cfbd8b394e551bb82d8db0b9387e"
+          - path: "/opt/mastodon/app/workers/post_process_media_worker.rb"
+            upstream_sha256: "a605d5c1ad866513fbcd67e5c67bf3d7731d18907c637746adea3d4d80f011a2"
+          - path: "/opt/mastodon/app/models/feed.rb"
+            upstream_sha256: "e3e954ed350d1f1def5ab60f1bf97eabb63f99a13f1586704ed4a7133db0e368"
+          - path: "/opt/mastodon/app/controllers/api/v1/timelines/home_controller.rb"
+            upstream_sha256: "a52cd740d7bf2cd4d2f26b8af98c404fff059157afb950c0cbd0bb187e9adda2"
+          - path: "/opt/mastodon/app/lib/account_statuses_filter.rb"
+            upstream_sha256: "f3933d829aab748dafae03963a921691a04d7214ff7967203d654062ae097317"
     mastodon-streaming:
       name: "mastodon-streaming"
       repository: "ghcr.io/mastodon/mastodon-streaming"
