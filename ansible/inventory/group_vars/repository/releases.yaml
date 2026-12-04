@@ -316,6 +316,10 @@ releases:
       name: "searxng"
       repository: "docker.io/searxng/searxng"
       tag: "2026.11.23-a7163d091"
+    openterminal:
+      name: "openterminal"
+      repository: "ghcr.io/open-webui/open-terminal"
+      tag: "0.18.9"
     mcp:
       name: "mcp"
       repository: "docker.io/library/python"
@@ -327,6 +331,10 @@ releases:
         source:
           repository: "https://github.com/ilnmors/mcp"
           tag: "v0.4.2"
+    studyboard:
+      name: "studyboard"
+      repository: "ilnmors.internal/app/studyboard"
+      tag: "0.4.2"
     openwebui:
       name: "openwebui"
       repository: "ghcr.io/open-webui/open-webui"

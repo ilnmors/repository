@@ -1,0 +1,129 @@
+---
+- name: Register the studyboard database and account # noqa: var-naming[no-role-prefix]
+  vars:
+    containers_postgresql_client: "studyboard"
+    target_host: "{{ containers_postgresql_host }}"
+    ansible_become_pass: "{{ secrets['sudo'][containers_postgresql_host]['password'] }}"
+  ansible.builtin.include_tasks:
+    file: "postgresql-register.yaml"
+    apply:
+      delegate_to: "{{ containers_postgresql_host }}"
+
+- name: Register the studyboard authelia client # noqa: var-naming[no-role-prefix]
+  vars:
+    containers_authelia_client: "studyboard"
+    target_host: "{{ containers_authelia_host }}"
+    ansible_become_pass: "{{ secrets['sudo'][containers_authelia_host]['password'] }}"
+  ansible.builtin.include_tasks:
+    file: "authelia-register.yaml"
+    apply:
+      delegate_to: "{{ containers_authelia_host }}"
+
+- name: Set the target container # noqa: var-naming[no-role-prefix]
+  ansible.builtin.set_fact:
+    target_container: "studyboard"
+
+- name: Register the missing studyboard section on secrets.yaml
+  vars:
+    secrets_target: '["studyboard"]'
+    secrets_content: >-
+      {{
+        {
+          'secret_key': lookup('ansible.builtin.pipe', 'openssl rand -base64 32')
+        } | to_json
+      }}
+  ansible.builtin.include_role:
+    name: "secrets"
+    tasks_from: "update"
+  when: "'studyboard' not in secrets"
+  no_log: true
+
+- name: Register the missing studyboard secret key on secrets.yaml
+  vars:
+    secrets_target: '["studyboard"]["secret_key"]'
+    secrets_content: "{{ lookup('ansible.builtin.pipe', 'openssl rand -base64 32') | to_json }}"
+  ansible.builtin.include_role:
+    name: "secrets"
+    tasks_from: "update"
+  when: ((secrets.get('studyboard') or {}).get('secret_key') | default('', true) | length) == 0
+  no_log: true
+
+- name: Set the studyboard secrets fact
+  ansible.builtin.set_fact:
+    containers_secrets:
+      - name: "STUDYBOARD_SECRET_KEY"
+        value: "{{ secrets['studyboard']['secret_key'] }}"
+      - name: "STUDYBOARD_POSTGRES_PASSWORD"
+        value: "{{ secrets['postgresql']['password']['studyboard'] }}"
+      - name: "STUDYBOARD_OIDC_CLIENT_SECRET"
+        value: "{{ secrets['authelia']['oidc']['clients']['studyboard']['secret'] }}"
+  no_log: true
+
+- name: Create the studyboard directory
+  ansible.builtin.file:
+    path: "{{ item['path'] }}"
+    state: "directory"
+    owner: "{{ item['owner'] }}"
+    group: "{{ item['group'] }}"
+    mode: "{{ item['mode'] }}"
+  loop:
+    - path: "{{ nodes[target_host]['paths']['home'] }}/containers/studyboard"
+      owner: "{{ nodes[target_host]['user'] }}"
+      group: "{{ nodes[target_host]['group'] }}"
+      mode: "0755"
+    - path: "{{ nodes[target_host]['paths']['home'] }}/containers/studyboard/ssl"
+      owner: "{{ services['containers']['studyboard']['units']['main']['subuid'] }}"
+      group: "{{ nodes[target_host]['group'] }}"
+      mode: "0750"
+    - path: "{{ nodes[target_host]['paths']['home'] }}/containers/studyboard/study"
+      owner: "{{ nodes[target_host]['user'] }}"
+      group: "{{ nodes[target_host]['group'] }}"
+      mode: "0755"
+  loop_control:
+    label: "{{ item['path'] | basename }}"
+  become: true
+
+- name: Deploy the studyboard root certificate
+  ansible.builtin.copy:
+    content: |
+      {{ secrets['ca']['x509']['root']['crt'] }}
+    dest: "{{ nodes[target_host]['paths']['home'] }}/containers/studyboard/ssl/{{ site['ca']['x509']['root']['certificate_file'] }}"
+    owner: "{{ services['containers']['studyboard']['units']['main']['subuid'] }}"
+    group: "{{ nodes[target_host]['group'] }}"
+    mode: "0440"
+  become: true
+  notify: "notification_restart_studyboard"
+  no_log: true
+
+- name: Register the podman secrets
+  ansible.builtin.include_tasks:
+    file: "secret.yaml"
+    apply:
+      notify: "notification_restart_studyboard"
+  no_log: true
+
+- name: Deploy the studyboard image
+  vars:
+    containers_image_notifications: "notification_restart_studyboard"
+  ansible.builtin.include_tasks:
+    file: "deploy.yaml"
+
+- name: Deploy the container file
+  ansible.builtin.template:
+    src: "studyboard/studyboard.container.j2"
+    dest: "{{ nodes[target_host]['paths']['home'] }}/.config/containers/systemd/studyboard.container"
+    owner: "{{ nodes[target_host]['user'] }}"
+    group: "{{ nodes[target_host]['group'] }}"
+    mode: "0644"
+  notify: "notification_restart_studyboard"
+
+- name: Start the studyboard
+  ansible.builtin.systemd_service:
+    scope: "user"
+    name: "studyboard.service"
+    state: "started"
+    daemon_reload: true
+  register: "containers_studyboard_started"
+
+- name: Apply the studyboard configuration handlers
+  ansible.builtin.meta: "flush_handlers"

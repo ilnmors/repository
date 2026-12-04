@@ -132,6 +132,10 @@ Environment="FORWARD_USER_INFO_HEADER_USER_ROLE=X-Client-User-Role"
 Environment="FORWARD_USER_INFO_HEADER_JWT=X-Client-User-Jwt"
 Secret=OPEN_WEBUI_TOOL_SERVER_CONNECTIONS,type=env,target=TOOL_SERVER_CONNECTIONS
 {% endif %}
+{% if containers_openwebui_openterminal_enabled | default(false) %}
+# Remote sandbox terminal (open-terminal) on the same host for file transfers (ilnmors-mcp-file) and processing.
+Secret=OPEN_WEBUI_MACHINE_CONNECTIONS,type=env,target=MACHINE_CONNECTIONS
+{% endif %}
 {% set video_model = services['containers']['openwebui']['units']['main']['ai']['video_model'] | default('') %}
 {% if video_model | length > 0 %}
 # Video through Quartermaster's /v1/videos adapter (in front of its sd-server video jobs). Clips take

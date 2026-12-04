@@ -1,0 +1,50 @@
+{% set studyboard_unit = services['containers']['studyboard']['units']['main'] %}
+{% set pg_unit = services['containers']['postgresql']['units']['main'] %}
+{% set authelia_unit = services['containers']['authelia']['units']['main'] %}
+{% set qm_unit = services['containers']['quartermaster']['units']['main'] %}
+[Quadlet]
+DefaultDependencies=false
+
+[Unit]
+Description=StudyBoard Self-Hosted Study & Quiz App
+
+[Container]
+Image={{ containers_container_repository }}:{{ releases['containers'][target_container]['tag'] }}
+ContainerName=studyboard
+HostName=studyboard
+
+PublishPort={{ studyboard_unit['ports']['http']['int'] }}:{{ studyboard_unit['ports']['http']['container'] }}/{{ studyboard_unit['ports']['http']['protocol'] }}
+
+ReadOnly=true
+Volume={{ nodes[target_host]['paths']['home'] }}/containers/studyboard/study:/data/study:ro
+Volume={{ nodes[target_host]['paths']['home'] }}/containers/studyboard/ssl:/etc/ssl/studyboard:ro
+
+Environment="TZ={{ site['timezone'] }}"
+Environment="STUDY_ROOT=/data/study"
+Environment="DATABASE_URL=postgresql://studyboard@{{ pg_unit['domain']['internal'] }}.{{ site['domain']['internal'] }}:{{ pg_unit['ports']['tcp']['int'] }}/studyboard_db?sslmode=verify-full&sslrootcert=/etc/ssl/studyboard/{{ site['ca']['x509']['root']['certificate_file'] }}"
+Environment="DATABASE_PASSWORD_FILE=/run/secrets/STUDYBOARD_POSTGRES_PASSWORD"
+Environment="SECRET_KEY_FILE=/run/secrets/STUDYBOARD_SECRET_KEY"
+Environment="AUTH_MODE=oidc"
+Environment="PUBLIC_URL=https://{{ studyboard_unit['domain']['public'] }}.{{ site['domain']['public'] }}"
+Environment="OIDC_ISSUER=https://{{ authelia_unit['domain']['public'] }}.{{ site['domain']['public'] }}"
+Environment="OIDC_CLIENT_ID=studyboard"
+Environment="OIDC_CLIENT_SECRET_FILE=/run/secrets/STUDYBOARD_OIDC_CLIENT_SECRET"
+Environment="OIDC_ADMIN_GROUPS=admins,svadmins"
+Environment="CA_BUNDLE=/etc/ssl/studyboard/{{ site['ca']['x509']['root']['certificate_file'] }}"
+Environment="LLM_BASE_URL=http://host.containers.internal:{{ qm_unit['ports']['http']['int'] }}/v1"
+Environment="LLM_MODEL=qwen4-35b-a3b"
+
+Secret=STUDYBOARD_SECRET_KEY,type=mount,target=/run/secrets/STUDYBOARD_SECRET_KEY,uid=1000,gid=1000,mode=0400
+Secret=STUDYBOARD_POSTGRES_PASSWORD,type=mount,target=/run/secrets/STUDYBOARD_POSTGRES_PASSWORD,uid=1000,gid=1000,mode=0400
+Secret=STUDYBOARD_OIDC_CLIENT_SECRET,type=mount,target=/run/secrets/STUDYBOARD_OIDC_CLIENT_SECRET,uid=1000,gid=1000,mode=0400
+
+[Service]
+ExecStartPre=/usr/bin/nc -zv {{ authelia_unit['domain']['public'] }}.{{ site['domain']['public'] }} {{ services['containers']['caddy']['units']['main']['ports']['https']['ext'] }}
+ExecStartPre=/usr/bin/nc -zv {{ pg_unit['domain']['internal'] }}.{{ site['domain']['internal'] }} {{ pg_unit['ports']['tcp']['int'] }}
+MemoryKSM=yes
+Restart=always
+RestartSec=30s
+TimeoutStopSec=60
+
+[Install]
+WantedBy=default.target

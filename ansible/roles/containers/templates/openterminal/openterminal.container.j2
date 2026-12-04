@@ -1,0 +1,36 @@
+{% set ot_unit = services['containers']['openterminal']['units']['main'] %}
+[Quadlet]
+DefaultDependencies=false
+
+[Unit]
+Description=Open Terminal Sandbox for Open WebUI
+
+[Container]
+Image={{ containers_container_repository }}:{{ releases['containers'][target_container]['tag'] }}
+ContainerName=openterminal
+HostName=openterminal
+
+PublishPort={{ ot_unit['ports']['http']['int'] }}:{{ ot_unit['ports']['http']['container'] }}/{{ ot_unit['ports']['http']['protocol'] }}
+
+Volume={{ nodes[target_host]['paths']['home'] }}/containers/openterminal/workspace:/home/user:rw
+Volume={{ nodes[target_host]['paths']['home'] }}/containers/openterminal/bin/ilnmors-mcp-file:/usr/local/bin/ilnmors-mcp-file:ro
+Volume={{ nodes[target_host]['paths']['home'] }}/containers/openterminal/ssl:/etc/ssl/openterminal:ro
+
+Environment="TZ={{ site['timezone'] }}"
+Environment="SSL_CERT_FILE=/etc/ssl/openterminal/{{ site['ca']['x509']['root']['certificate_file'] }}"
+{% if containers_openterminal_mcp_enabled | default(false) %}
+Environment="ILNMORS_MCP_URL=http://host.containers.internal:{{ services['containers']['mcp']['units']['main']['ports']['mcp']['int'] }}"
+Secret=OPENTERMINAL_MCP_ACCESS_KEY,type=env,target=ILNMORS_MCP_ACCESS_KEY
+{% endif %}
+
+Secret=OPENTERMINAL_API_KEY,type=env,target=OPEN_TERMINAL_API_KEY
+
+[Service]
+MemoryMax=4G
+MemoryKSM=yes
+Restart=always
+RestartSec=30s
+TimeoutStopSec=60
+
+[Install]
+WantedBy=default.target

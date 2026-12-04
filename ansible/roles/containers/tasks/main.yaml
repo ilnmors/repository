@@ -215,6 +215,22 @@
   when: target_host in services['containers']['mcp']['units']['main']['hosts']
   tags: ["mcp"]
 
+- name: Include the studyboard task
+  ansible.builtin.include_tasks:
+    file: "studyboard.yaml"
+    apply:
+      tags: ["studyboard"]
+  when: target_host in services['containers']['studyboard']['units']['main']['hosts']
+  tags: ["studyboard"]
+
+- name: Include the openterminal task
+  ansible.builtin.include_tasks:
+    file: "openterminal.yaml"
+    apply:
+      tags: ["openterminal"]
+  when: target_host in services['containers']['openterminal']['units']['main']['hosts']
+  tags: ["openterminal"]
+
 - name: Include the openwebui task
   ansible.builtin.include_tasks:
     file: "openwebui.yaml"

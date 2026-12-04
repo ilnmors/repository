@@ -1,0 +1,124 @@
+---
+- name: Set the target container # noqa: var-naming[no-role-prefix]
+  ansible.builtin.set_fact:
+    target_container: "openterminal"
+
+- name: Register the missing openterminal section on secrets.yaml
+  vars:
+    secrets_target: '["openterminal"]'
+    secrets_content: >-
+      {{
+        {
+          'api_key': lookup('ansible.builtin.pipe', 'openssl rand -base64 32')
+        } | to_json
+      }}
+  ansible.builtin.include_role:
+    name: "secrets"
+    tasks_from: "update"
+  when: "'openterminal' not in secrets"
+  no_log: true
+
+- name: Register the missing openterminal api key on secrets.yaml
+  vars:
+    secrets_target: '["openterminal"]["api_key"]'
+    secrets_content: "{{ lookup('ansible.builtin.pipe', 'openssl rand -base64 32') | to_json }}"
+  ansible.builtin.include_role:
+    name: "secrets"
+    tasks_from: "update"
+  when: ((secrets.get('openterminal') or {}).get('api_key') | default('', true) | length) == 0
+  no_log: true
+
+- name: Set the openterminal secrets fact
+  ansible.builtin.set_fact:
+    containers_openterminal_mcp_enabled: >-
+      {{
+        (target_host in services['containers']['mcp']['units']['main']['hosts'])
+        and (((secrets.get('mcp') or {}).get('openwebui_api_key')
+              | default((secrets.get('mcp') or {}).get('auth_token'), true)
+              | default('', true)) | length > 0)
+      }}
+    containers_secrets: >-
+      {%- set items = [
+        {'name': 'OPENTERMINAL_API_KEY', 'value': secrets['openterminal']['api_key']}
+      ] -%}
+      {%- set mcp_key = (secrets.get('mcp') or {}).get('openwebui_api_key')
+        | default((secrets.get('mcp') or {}).get('auth_token'), true)
+        | default('', true) -%}
+      {%- if (target_host in services['containers']['mcp']['units']['main']['hosts']) and (mcp_key | length > 0) -%}
+      {%-   set _ = items.append({'name': 'OPENTERMINAL_MCP_ACCESS_KEY', 'value': mcp_key}) -%}
+      {%- endif -%}
+      {{ items }}
+  no_log: true
+
+- name: Create the openterminal directory
+  ansible.builtin.file:
+    path: "{{ item['path'] }}"
+    state: "directory"
+    owner: "{{ item['owner'] }}"
+    group: "{{ item['group'] }}"
+    mode: "{{ item['mode'] }}"
+  loop:
+    - path: "{{ nodes[target_host]['paths']['home'] }}/containers/openterminal"
+      owner: "{{ nodes[target_host]['user'] }}"
+      group: "{{ nodes[target_host]['group'] }}"
+      mode: "0755"
+    - path: "{{ nodes[target_host]['paths']['home'] }}/containers/openterminal/workspace"
+      owner: "{{ services['containers']['openterminal']['units']['main']['subuid'] }}"
+      group: "{{ nodes[target_host]['group'] }}"
+      mode: "0770"
+    - path: "{{ nodes[target_host]['paths']['home'] }}/containers/openterminal/bin"
+      owner: "{{ nodes[target_host]['user'] }}"
+      group: "{{ nodes[target_host]['group'] }}"
+      mode: "0755"
+    - path: "{{ nodes[target_host]['paths']['home'] }}/containers/openterminal/ssl"
+      owner: "{{ services['containers']['openterminal']['units']['main']['subuid'] }}"
+      group: "{{ nodes[target_host]['group'] }}"
+      mode: "0750"
+  loop_control:
+    label: "{{ item['path'] | basename }}"
+  become: true
+
+- name: Deploy the openterminal root certificate
+  ansible.builtin.copy:
+    content: |
+      {{ secrets['ca']['x509']['root']['crt'] }}
+    dest: "{{ nodes[target_host]['paths']['home'] }}/containers/openterminal/ssl/{{ site['ca']['x509']['root']['certificate_file'] }}"
+    owner: "{{ services['containers']['openterminal']['units']['main']['subuid'] }}"
+    group: "{{ nodes[target_host]['group'] }}"
+    mode: "0440"
+  become: true
+  notify: "notification_restart_openterminal"
+  no_log: true
+
+- name: Register the podman secrets
+  ansible.builtin.include_tasks:
+    file: "secret.yaml"
+    apply:
+      notify: "notification_restart_openterminal"
+  no_log: true
+
+- name: Deploy the openterminal image
+  vars:
+    containers_image_notifications: "notification_restart_openterminal"
+  ansible.builtin.include_tasks:
+    file: "deploy.yaml"
+
+- name: Deploy the container file
+  ansible.builtin.template:
+    src: "openterminal/openterminal.container.j2"
+    dest: "{{ nodes[target_host]['paths']['home'] }}/.config/containers/systemd/openterminal.container"
+    owner: "{{ nodes[target_host]['user'] }}"
+    group: "{{ nodes[target_host]['group'] }}"
+    mode: "0644"
+  notify: "notification_restart_openterminal"
+
+- name: Start the openterminal
+  ansible.builtin.systemd_service:
+    scope: "user"
+    name: "openterminal.service"
+    state: "started"
+    daemon_reload: true
+  register: "containers_openterminal_started"
+
+- name: Apply the openterminal configuration handlers
+  ansible.builtin.meta: "flush_handlers"

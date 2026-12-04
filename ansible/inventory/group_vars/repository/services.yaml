@@ -892,6 +892,25 @@ services:
           dependency:
             web:
               status: true
+    openterminal:
+      units:
+        main:
+          release: "openterminal"
+          hosts: ["app"]
+          # Open WebUI's remote shell/file-transfer sandbox, internal only (no public route).
+          # Containers on app reach it through host.containers.internal (pasta).
+          domain:
+            internal: "openterminal.app"
+          # user (uid 1000) in the image
+          subuid: 100999
+          ports:
+            http:
+              protocol: "tcp"
+              int: 8014
+              container: 8000
+          dependency:
+            web:
+              status: true
     mcp:
       units:
         main:
@@ -924,6 +943,33 @@ services:
               redirect_uris: ["/auth/oidc/callback"]
               scopes: ["openid", "email", "profile", "groups"]
               auth_method: "client_secret_basic"
+              pkce: true
+    studyboard:
+      units:
+        main:
+          release: "studyboard"
+          hosts: ["app"]
+          domain:
+            public: "study"
+            internal: "study.app"
+          # studyboard (uid 1000) in the image
+          subuid: 100999
+          ports:
+            http:
+              protocol: "tcp"
+              int: 8765
+              container: 8765
+          dependency:
+            web:
+              status: true
+            db:
+              status: true
+              type: "postgresql"
+            oidc:
+              status: true
+              redirect_uris: ["/auth/callback"]
+              scopes: ["openid", "profile", "email", "groups"]
+              auth_method: "client_secret_post"
               pkce: true
     openwebui:
       units:
