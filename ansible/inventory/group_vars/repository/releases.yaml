@@ -322,15 +322,15 @@ releases:
       tag: "0.18.9"
     mcp:
       name: "mcp"
-      repository: "docker.io/library/python"
-      tag: "0.4.2"
+      repository: "docker.io/library/golang"
+      tag: "0.5.2"
       build:
         status: true
         base:
-          tag: "3.13-slim"
+          tag: "1.27"
         source:
           repository: "https://github.com/ilnmors/mcp"
-          tag: "v0.4.2"
+          tag: "v0.5.2"
     studyboard:
       name: "studyboard"
       repository: "ilnmors.internal/app/studyboard"

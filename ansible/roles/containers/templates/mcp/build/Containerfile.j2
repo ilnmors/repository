@@ -1,18 +1,29 @@
-FROM {{ releases['containers']['mcp']['repository'] }}:{{ releases['containers']['mcp']['build']['base']['tag'] }}
+# Multi-stage static Go build of ilnmors-mcp from its release tag (distroless, no shell or libc), as the project's Containerfile.
+FROM {{ releases['containers']['mcp']['repository'] }}:{{ releases['containers']['mcp']['build']['base']['tag'] }} AS builder
 
 ARG MCP_TAG={{ releases['containers']['mcp']['build']['source']['tag'] }}
 
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1 \
-    PIP_NO_CACHE_DIR=1 \
-    ILNMORS_MCP_HOST=0.0.0.0 \
-    ILNMORS_MCP_PORT=8090
+WORKDIR /src
+RUN curl -fsSL "{{ releases['containers']['mcp']['build']['source']['repository'] }}/archive/refs/tags/${MCP_TAG}.tar.gz" \
+    | tar -xz --strip-components=1 \
+    && go mod download \
+    && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/ilnmors-mcp ./cmd/ilnmors-mcp \
+    && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/ilnmors-mcp-healthcheck ./cmd/ilnmors-mcp-healthcheck \
+    && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/ilnmors-mcp-import-key ./cmd/ilnmors-mcp-import-key \
+    && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/ilnmors-mcp-file ./cmd/ilnmors-mcp-file
 
-RUN groupadd --gid 1000 mcp \
-    && useradd --uid 1000 --gid 1000 --create-home --shell /usr/sbin/nologin mcp \
-    && pip install --no-cache-dir "{{ releases['containers']['mcp']['build']['source']['repository'] }}/archive/refs/tags/${MCP_TAG}.tar.gz"
+FROM gcr.io/distroless/static-debian12
+
+ENV PATH="/usr/local/bin" \
+    ILNMORS_MCP_HOST="0.0.0.0" \
+    ILNMORS_MCP_PORT="8090"
+
+COPY --from=builder /out/ilnmors-mcp /usr/local/bin/ilnmors-mcp
+COPY --from=builder /out/ilnmors-mcp-healthcheck /usr/local/bin/ilnmors-mcp-healthcheck
+COPY --from=builder /out/ilnmors-mcp-import-key /usr/local/bin/ilnmors-mcp-import-key
+COPY --from=builder /out/ilnmors-mcp-file /usr/local/bin/ilnmors-mcp-file
 
 USER 1000:1000
 EXPOSE 8090 8091
 
-CMD ["ilnmors-mcp"]
+ENTRYPOINT ["/usr/local/bin/ilnmors-mcp"]
