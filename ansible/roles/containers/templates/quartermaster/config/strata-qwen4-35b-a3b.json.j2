@@ -1,0 +1,39 @@
+{% set qm = containers_quartermaster_files %}
+{% set engine = '/data/strata/Strata-data/engines/qwen4-pr7774' %}
+{% set pack = '/data/strata/Strata-data/packs/qwen4-35b-a3b-q8' %}
+{
+  "exe": "{{ engine }}/strata-df2.sh",
+  "args": [
+    "--pack", "{{ pack }}/pack",
+    "--native", "{{ pack }}/trunk40.gguf",
+    "--native-dense-gguf", "{{ pack }}/trunk40.gguf",
+    "--ple-gguf", "{{ qm['qwen4-35b-a3b']['model'] }}",
+    "--expert-cache", "auto", "--prefill", "auto",
+    "--max-context", "524288", "--kv-resident", "32768", "--kv", "int8",
+    "--pool-workers", "6",
+    "--mmap-experts", "--resident-cpu-experts",
+    "--adapt-every", "0", "--pcie-frac", "0",
+    "--expert-profile", "/data/strata/profile-qwen4-q8.bin",
+    "--draft", "dflash2", "--draft-model", "/data/strata/Strata-data/dflash2/qwen4-35b-a3b-dflash2.q8_0.pack",
+    "--draft-fallback", "none", "--spec", "8", "--draft-conf", "0.7"
+  ],
+  "cwd": "{{ engine }}/terminal",
+  "tokenizer": "{{ pack }}/pack/tokenizer",
+  "model_name": "qwen4-35b-a3b",
+  "log": "/data/strata/state/strata/launch/qwen4-35b-a3b.engine.log",
+  "lib_dirs": [],
+  "port": 8080,
+  "backend": "hip",
+  "vision": {
+    "exe": "{{ engine }}/stage/strata-vision",
+    "mmproj": "{{ qm['qwen4-35b-a3b']['mmproj'] }}",
+    "model": "{{ pack }}/trunk40.gguf",
+    "gpu": false,
+    "max_tokens": 300,
+    "threads": 6
+  },
+  "env": {
+    "STRATA_RESIDENT_PIN": "1",
+    "STRATA_DF2_HEAD": "native"
+  }
+}

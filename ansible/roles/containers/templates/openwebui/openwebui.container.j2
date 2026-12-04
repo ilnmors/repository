@@ -161,8 +161,8 @@ Environment="ENABLE_AUTOCOMPLETE_GENERATION=false"
 Environment="DEFAULT_MODEL_METADATA={\"builtinTools\":{\"user_input\":false,\"skills\":false,\"memory\":false},\"defaultFeatureIds\":[\"image_generation\",\"video_generation\"]}"
 Environment="DEFAULT_MODEL_PARAMS={\"function_calling\":\"native\"}"
 Environment="ENABLE_MEMORY_BACKGROUND_REVIEW=false"
-# Long chats: summarize older turns before they reach the 64k context of the chat models (qwen3.8-27b and
-# qwen3.8-flash-next; the stock threshold is 80k). 40k leaves room for one more tool result and the 8k reply cap,
+# Long chats: summarize older turns early (the stock threshold is 80k). Chosen for the 64k chat models before
+# 2026-12-05; qwen4-35b-a3b now has 512k. 40k leaves room for one more tool result and the 8k reply cap,
 # since compaction keeps the latest 40 % of a tool loop. Raise it with the context, never above it.
 Environment="ENABLE_CONTEXT_COMPACTION=true"
 Environment="CONTEXT_COMPACTION_TOKEN_THRESHOLD=40000"

@@ -168,6 +168,17 @@
   become: true
   notify: "notification_restart_quartermaster"
 
+# The Qwen4 Strata run config (config.yaml.j2 starts its server with --config /data/config/strata-qwen4-35b-a3b.json).
+- name: Deploy the Strata run configuration of qwen4-35b-a3b
+  ansible.builtin.template:
+    src: "quartermaster/config/strata-qwen4-35b-a3b.json.j2"
+    dest: "{{ nodes[target_host]['paths']['home'] }}/containers/quartermaster/config/strata-qwen4-35b-a3b.json"
+    owner: "{{ nodes[target_host]['user'] }}"
+    group: "{{ nodes[target_host]['group'] }}"
+    mode: "0640"
+  become: true
+  notify: "notification_restart_quartermaster"
+
 - name: Deploy the container file
   ansible.builtin.template:
     src: "quartermaster/quartermaster.container.j2"
