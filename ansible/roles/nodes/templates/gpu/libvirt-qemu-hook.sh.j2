@@ -1,0 +1,21 @@
+#!/bin/bash
+# Libvirt QEMU hook on vmm: guard the external GPU PCIe root port link speed around app VM startup.
+set -euo pipefail
+
+guest="${1:-}"
+event="${2:-}"
+
+[[ "$guest" == "app" ]] || exit 0
+[[ -x /usr/local/sbin/gpu-pcie-link-guard ]] || exit 0
+
+case "$event" in
+    prepare)
+        # Ensure the host root port is not stuck at Gen 1 before QEMU attaches the GPU.
+        /usr/local/sbin/gpu-pcie-link-guard | logger -t gpu-pcie-link-guard || true
+        ;;
+    started)
+        # Verify asynchronously after guest amdgpu init settles without blocking virsh start.
+        /usr/bin/systemd-run --no-block --quiet --unit=gpu-pcie-link-guard-after-start \
+            /usr/local/sbin/gpu-pcie-link-guard --after-start || true
+        ;;
+esac

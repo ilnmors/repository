@@ -111,3 +111,22 @@ checks active/D0 before detaching audio and GPU, and records completion in
 `/var/lib/app-gpu-quiesce/events.log`. A failing shutdown service does not veto
 system poweroff; inspect failures and preserve evidence instead of relying on
 that unit as an unconditional shutdown safety interlock.
+
+## Host PCIe link guard
+
+On 2026-12-01, the host PCIe root port (`0000:00:06.2`) and Navi 31 upstream
+switch (`0000:02:00.0`) were observed stuck at Gen 1 (`2.5 GT/s PCIe x4`,
+dropping Strata's host-to-device `PCIe probe` from `6.6 GB/s` to `0.7 GB/s` and
+`IQ3_XXS` decode from `30–46 t/s` to `11–15 t/s`) with zero AER errors. Direct
+Gen 1 to Gen 4 link retraining stayed at Gen 1, whereas stepping through Gen 3
+(`target_spd=3`, `8.0 GT/s`) and restoring `target_spd=4` recovered `16.0 GT/s
+PCIe x4` (`6.6 GB/s`).
+
+To prevent recurrence, the `gpu` tag deploys `/usr/local/sbin/gpu-pcie-link-guard`
+and `/etc/libvirt/hooks/qemu` on `vmm`:
+
+- On `app` `prepare`, the guard checks the host root port before QEMU attaches
+  the GPU; if already at max speed (`Gen 4`), it exits without touching PCI
+  config space, and otherwise steps `Gen 1 -> Gen 3 -> Gen 4`.
+- On `app` `started`, an asynchronous transient unit (`systemd-run --no-block`)
+  re-checks after 25 seconds once guest `amdgpu` init settles.

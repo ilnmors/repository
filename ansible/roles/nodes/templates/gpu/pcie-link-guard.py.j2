@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+# Guard the host PCIe root port link speed for the passed-through external AMD GPU.
+# Direct Gen 1 (2.5 GT/s) -> Gen 4 (16.0 GT/s) retrain can stay stuck at Gen 1 on
+# this root port / Navi 31 upstream switch pair; stepping through Gen 3 (8.0 GT/s)
+# first and restoring target Gen 4 recovers 16.0 GT/s x4 (6.6 GB/s host->device).
+import argparse
+import os
+import struct
+import sys
+import time
+from pathlib import Path
+
+GPU_IDS = {
+{% for device in (hardwares['vmm']['gpu'] | dict2items | selectattr('value.driver', 'equalto', 'amdgpu') | list) %}
+    ("0x{{ device['value']['id'].split(':')[0] }}", "0x{{ device['value']['id'].split(':')[1] }}"),
+{% endfor %}
+}
+
+SPEED_MAP = {1: "2.5 GT/s", 2: "5.0 GT/s", 3: "8.0 GT/s", 4: "16.0 GT/s", 5: "32.0 GT/s"}
+
+
+def read_text(path: Path) -> str:
+    return path.read_text(encoding="utf-8").strip()
+
+
+def find_gpu_and_bridges():
+    pci_root = Path("/sys/bus/pci/devices")
+    for dev in sorted(pci_root.iterdir()):
+        v_file = dev / "vendor"
+        d_file = dev / "device"
+        if not (v_file.is_file() and d_file.is_file()):
+            continue
+        if (read_text(v_file), read_text(d_file)) not in GPU_IDS:
+            continue
+        real = dev.resolve()
+        # Walk parents from host root bridge down to GPU; collect PCI BDF directories.
+        chain = [p.name for p in reversed(real.parents) if (pci_root / p.name / "config").is_file()]
+        if len(chain) >= 2:
+            # chain[0] is the host PCIe root port (e.g. 0000:00:06.2), chain[1] is the upstream switch (e.g. 0000:02:00.0).
+            return dev.name, chain[0], chain[1]
+        if len(chain) == 1:
+            return dev.name, chain[0], None
+    return None, None, None
+
+
+def find_pcie_cap(data: bytes) -> int:
+    pos = data[0x34] & 0xFC
+    seen = set()
+    while pos and pos not in seen:
+        seen.add(pos)
+        if data[pos] == 0x10:
+            return pos
+        pos = data[pos + 1] & 0xFC
+    raise RuntimeError("PCIe Express capability (0x10) not found")
+
+
+def read_link_regs(bdf: str):
+    cfg = Path(f"/sys/bus/pci/devices/{bdf}/config")
+    data = cfg.read_bytes()[:256]
+    cap = find_pcie_cap(data)
+    lnkcap = struct.unpack_from("<I", data, cap + 0x0C)[0]
+    lnkctl = struct.unpack_from("<H", data, cap + 0x10)[0]
+    lnksta = struct.unpack_from("<H", data, cap + 0x12)[0]
+    lnkctl2 = struct.unpack_from("<H", data, cap + 0x30)[0]
+    return cap, lnkcap & 0xF, lnkctl, lnksta & 0xF, (lnksta >> 4) & 0x3F, lnkctl2 & 0xF
+
+
+def retrain(bdf: str, target_spd: int):
+    cfg = Path(f"/sys/bus/pci/devices/{bdf}/config")
+    cap, _, lnkctl, _, _, _ = read_link_regs(bdf)
+    with open(cfg, "r+b", buffering=0) as f:
+        f.seek(cap + 0x30)
+        lnkctl2 = struct.unpack("<H", f.read(2))[0]
+        f.seek(cap + 0x30)
+        f.write(struct.pack("<H", (lnkctl2 & ~0xF) | (target_spd & 0xF)))
+        f.seek(cap + 0x10)
+        f.write(struct.pack("<H", lnkctl | 0x0020))
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Guard host PCIe Gen4 link for passed-through AMD GPU.")
+    parser.add_argument("--check", action="store_true", help="Read-only check; do not modify link or power state.")
+    parser.add_argument("--after-start", action="store_true", help="Wait for guest amdgpu init before checking.")
+    args = parser.parse_args()
+
+    if args.after_start:
+        time.sleep(25)
+
+    gpu, root_port, upstream = find_gpu_and_bridges()
+    if not root_port:
+        print("SKIP: external AMD GPU root port not found", file=sys.stderr)
+        return 0
+
+    cap, max_spd, _, cur_spd, width, target_spd = read_link_regs(root_port)
+    cur_label = SPEED_MAP.get(cur_spd, f"Gen{cur_spd}")
+    max_label = SPEED_MAP.get(max_spd, f"Gen{max_spd}")
+
+    if cur_spd >= max_spd:
+        print(f"OK: {root_port} (gpu={gpu}) at Gen{cur_spd} ({cur_label} x{width})")
+        return 0
+
+    if args.check:
+        print(f"DEGRADED: {root_port} (gpu={gpu}) at Gen{cur_spd} ({cur_label} x{width}), expected Gen{max_spd} ({max_label})")
+        return 1
+
+    if os.geteuid() != 0:
+        print("ERROR: root required to retrain PCIe link", file=sys.stderr)
+        return 2
+
+    for bdf in (root_port, upstream):
+        if not bdf:
+            continue
+        pm = Path(f"/sys/bus/pci/devices/{bdf}/power/control")
+        if pm.is_file() and read_text(pm) != "on":
+            pm.write_text("on\n", encoding="utf-8")
+
+    # Step through Gen 3 first when stuck below Gen 3, then restore max_spd (Gen 4).
+    if cur_spd < 3 <= max_spd:
+        retrain(root_port, 3)
+        time.sleep(0.5)
+    retrain(root_port, max_spd)
+    time.sleep(0.5)
+
+    _, _, _, new_spd, new_width, _ = read_link_regs(root_port)
+    new_label = SPEED_MAP.get(new_spd, f"Gen{new_spd}")
+    if new_spd > cur_spd:
+        print(f"RECOVERED: {root_port} Gen{cur_spd} ({cur_label}) -> Gen{new_spd} ({new_label} x{new_width})")
+        return 0
+    print(f"WARN: {root_port} remained at Gen{new_spd} ({new_label} x{new_width}) after stepped retrain", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
