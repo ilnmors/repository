@@ -1,8 +1,8 @@
-{# Open WebUI lists the chat models in services.containers.openwebui.units.main.ai; Strata serves Flash-Next with a 64k context. #}
+{# Open WebUI lists the chat models in services.containers.openwebui.units.main.ai; Strata serves qwen4-35b-a3b with a 512k context. #}
 {% set ai = services['containers']['openwebui']['units']['main']['ai'] %}
 # Continue in code-server: chat/edit/apply through Open WebUI (its API keys reach only the
 # chat, model and embedding endpoints; key from ~/.continue/.env). Tab autocomplete is off
-# (no autocomplete model); qwen2.5-coder-1.5b stays loaded on the Iris Xe in Quartermaster.
+# (no autocomplete model).
 name: Local models
 version: 1.0.0
 schema: v1
@@ -16,6 +16,6 @@ models:
     roles: [chat, edit, apply]
     capabilities: [tool_use, image_input]
     defaultCompletionOptions:
-      contextLength: 65536
+      contextLength: 524288
       maxTokens: 16384
 {% endfor %}

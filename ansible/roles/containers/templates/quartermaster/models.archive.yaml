@@ -57,3 +57,10 @@ qwen-image-2.1:
   - role: "lora"
     url: "https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-LoRA-v0.1/resolve/main/chatrlabs-omni-turbo-8step-fp32.safetensors"
     file: "loras/chatrlabs-omni-turbo-8step-fp32.safetensors"
+
+# Code tab-autocomplete (FIM) on the Iris Xe beside bge-m3 until 2026-12-05: Qwen2.5-Coder-1.5B Base (Apache 2.0, imatrix
+# Q5_K_M, 1.05 GiB / 1,125,051,040 B, SHA256 44154cdf...). Nothing called it after Continue dropped autocomplete
+# (2026-11-27); removed and its files deleted 2026-12-05 (Continue uses qwen4-35b-a3b for chat, edit and apply).
+qwen2.5-coder-1.5b:
+  - role: "model"
+    url: "https://huggingface.co/mradermacher/Qwen2.5-Coder-1.5B-i1-GGUF/resolve/main/Qwen2.5-Coder-1.5B.i1-Q5_K_M.gguf"
