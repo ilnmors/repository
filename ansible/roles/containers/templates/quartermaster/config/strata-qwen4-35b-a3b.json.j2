@@ -12,7 +12,7 @@
     "--max-context", "524288", "--kv-resident", "32768", "--kv", "int8",
     "--pool-workers", "6",
     "--mmap-experts", "--resident-cpu-experts",
-    "--adapt-every", "1", "--adapt-swaps", "80", "--adapt-decay", "0.97", "--pcie-frac", "0",
+    "--adapt-every", "1", "--adapt-swaps", "16", "--adapt-decay", "0.97", "--adapt-async", "1", "--pcie-frac", "0",
     "--expert-profile", "/data/strata/profile-qwen4-q8.bin",
     "--expert-profile-save", "/data/strata/profile-qwen4-q8.bin", "--expert-profile-save-every", "1",
     "--draft", "dflash2", "--draft-model", "/data/strata/Strata-data/dflash2/qwen4-35b-a3b-dflash2.q8_0.pack",
@@ -35,6 +35,7 @@
   },
   "env": {
     "STRATA_RESIDENT_PIN": "1",
+    "STRATA_ADAPT_OVERLAP_RESIDENT": "1",
     "STRATA_DF2_HEAD": "native"
   }
 }
