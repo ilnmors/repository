@@ -111,8 +111,9 @@ caddy.{{ target_host }}.{{ site['domain']['internal'] }} {
                 "" {http.request.hostport}
                 default {http.request.header.X-Forwarded-Host}
         }
-{% if service['route']['api'] is defined %}
-        @api path {{ service['route']['api'] }}
+{% set api_route = service.get('route', {}).get('api', '') %}
+{% if api_route is string and (api_route | length) > 0 and service['ports']['api'] is defined %}
+        @api path {{ api_route }}
         reverse_proxy @api host.containers.internal:{{ service['ports']['api']['int'] }} {
                 header_up Host {upstream_host}
         }
@@ -135,9 +136,10 @@ caddy.{{ target_host }}.{{ site['domain']['internal'] }} {
         import crowdsec_log
         route {
                 crowdsec
-{% if service['route']['dav'] | default(false) %}
-                redir /.well-known/caldav /dav 301
-                redir /.well-known/carddav /dav 301
+{% set dav_path = service.get('route', {}).get('dav', '') %}
+{% if dav_path is string and dav_path.startswith('/') and not dav_path.startswith('//') and (' ' not in dav_path) and ('\n' not in dav_path) and ('\r' not in dav_path) %}
+                @dav path /.well-known/caldav /.well-known/carddav
+                redir @dav {{ dav_path }} 301
 {% endif %}
 {% if target_host in service['hosts'] %}
                 reverse_proxy host.containers.internal:{{ service['ports']['http']['int'] | default(service['ports']['http']['ext']) }}
