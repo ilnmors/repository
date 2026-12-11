@@ -20,6 +20,7 @@ Volume={{ nodes[target_host]['paths']['home'] }}/containers/mcp/ssl:/etc/ssl/mcp
 Environment="TZ={{ site['timezone'] }}"
 Environment="ILNMORS_MCP_CONFIG=/etc/mcp/config.yaml"
 Environment="ILNMORS_MCP_COMPACT_TOOLS=1"
+Environment="ILNMORS_MCP_PUBLIC_MCP_ENABLED={{ (mcp_unit['public_mcp'] | default(false)) | ternary('true', 'false') }}"
 Environment="ILNMORS_MCP_OIDC_GROUPS_CLAIM=groups"
 Environment="ILNMORS_MCP_OIDC_ALLOWED_GROUPS=admins,users"
 Environment="ILNMORS_MCP_OIDC_ADMIN_GROUPS=admins"

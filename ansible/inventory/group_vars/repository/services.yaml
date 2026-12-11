@@ -915,8 +915,10 @@ services:
         main:
           release: "mcp"
           hosts: ["app"]
-          # Dual-port split: ports.http (8091) serves the public OIDC key-management UI through Caddy (zero /mcp/*
-          # routes); ports.mcp (8090) stays internal-only for Open WebUI via host.containers.internal (pasta).
+          # Dual-port split: ports.http (8091) serves the public OIDC key-management UI through Caddy and, when
+          # public_mcp is true, mounts public /mcp/* (personal keys only); ports.mcp (8090) stays internal-only for
+          # Open WebUI via host.containers.internal (pasta).
+          public_mcp: true
           domain:
             public: "mcp"
             internal: "mcp.app"
