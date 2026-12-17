@@ -101,15 +101,15 @@ releases:
     step:
       source: "github"
       name: "step-cli"
-      version: "0.31.0"
+      version: "0.31.1"
     code-server:
       source: "github"
       name: "code-server"
-      version: "4.146.0"
+      version: "4.151.0"
     opencode:
       source: "github"
       name: "opencode"
-      version: "2.4.3"
+      version: "2.6.1"
     kopia:
       source: "github"
       name: "kopia"
@@ -117,7 +117,7 @@ releases:
     alloy:
       source: "github"
       name: "alloy"
-      version: "1.22.0"
+      version: "1.23.0"
   containers:
     caddy:
       name: "caddy"
@@ -137,7 +137,7 @@ releases:
     step-ca:
       name: "step-ca"
       repository: "docker.io/smallstep/step-ca"
-      tag: "0.30.2"
+      tag: "0.31.0"
     rustfs:
       name: "rustfs"
       repository: "docker.io/rustfs/rustfs"
@@ -158,7 +158,7 @@ releases:
     ldap:
       name: "ldap"
       repository: "docker.io/lldap/lldap"
-      tag: "v0.6.3"
+      tag: "v0.6.4"
       # Local patch mounted over the image (roles/containers/templates/ldap/style/style.css): the web UI theme. The
       # playbook stops when the image's own copy no longer has the SHA256 the theme was made from (check-patches.yaml).
       patches:
@@ -167,7 +167,7 @@ releases:
     prometheus:
       name: "prometheus"
       repository: "docker.io/prom/prometheus"
-      tag: "v3.16.0"
+      tag: "v3.17.0"
     loki:
       name: "loki"
       repository: "docker.io/grafana/loki"
@@ -175,11 +175,11 @@ releases:
     grafana:
       name: "grafana"
       repository: "docker.io/grafana/grafana"
-      tag: "13.3.2"
+      tag: "13.4.0"
     x509-exporter:
       name: "x509-exporter"
       repository: "docker.io/enix/x509-certificate-exporter"
-      tag: "4.2.4"
+      tag: "4.2.6"
     dovecot:
       name: "dovecot"
       repository: "docker.io/dovecot/dovecot"
@@ -202,7 +202,7 @@ releases:
     valkey:
       name: "valkey"
       repository: "docker.io/valkey/valkey"
-      tag: "9.2.1"
+      tag: "9.2.2"
     linkding:
       name: "linkding"
       repository: "ghcr.io/sissbruecker/linkding"
@@ -214,7 +214,7 @@ releases:
     forgejo:
       name: "forgejo"
       repository: "codeberg.org/forgejo/forgejo"
-      tag: "17.0.2"
+      tag: "17.0.4"
     oxicloud:
       name: "oxicloud"
       repository: "docker.io/diocrafts/oxicloud"
@@ -226,11 +226,11 @@ releases:
     snappymail:
       name: "snappymail"
       repository: "ghcr.io/the-djmaze/snappymail"
-      tag: "v3.2.1"
+      tag: "v3.3.1"
     mastodon:
       name: "mastodon"
       repository: "ghcr.io/mastodon/mastodon"
-      tag: "v5.0.0"
+      tag: "v5.0.3"
       # Custom build (ilnmors.internal/app/mastodon): bakes all local Ruby and frontend patches directly into the image
       # (roles/containers/templates/mastodon/build/). Each file's upstream SHA256 is verified during the image build so a
       # new Mastodon tag forces a patch review before building.
@@ -271,11 +271,11 @@ releases:
     kaneo:
       name: "kaneo"
       repository: "ghcr.io/usekaneo/kaneo"
-      tag: "2.50.0"
+      tag: "2.53.0"
     immich:
       name: "immich"
       repository: "ghcr.io/immich-app/immich-server"
-      tag: "v3.4.2"
+      tag: "v3.4.3"
     immich-ml:
       name: "immich-ml"
       repository: "ghcr.io/immich-app/immich-machine-learning"
@@ -287,11 +287,11 @@ releases:
     bookstack:
       name: "bookstack"
       repository: "docker.io/solidnerd/bookstack"
-      tag: "26.9.3"
+      tag: "26.12.1"
     quartermaster:
       name: "quartermaster"
       repository: "ghcr.io/quartermaster-labs/quartermaster"
-      tag: "v1.11.0"
+      tag: "v1.14.3"
       # Rebuilt on a newer Ubuntu with the Mesa Vulkan drivers (upstream ships the loader only). Both backends come
       # from their own releases instead of the copies bundled upstream, so they follow llama.cpp and sd.cpp directly.
       build:
@@ -299,14 +299,14 @@ releases:
         base:
           tag: "26.04"
         llama_server:
-          tag: "b12774"
+          tag: "b13435"
         sd_server:
           tag: "master-1173-95bb623"
         # Strata serves Qwen3.8-Flash-Next with the experts streamed from RAM; its self-contained engine (HIP, bundled
         # ROCm libraries) and launcher are copied from the release image, built for the RX 7900 XT (gfx110x).
         strata:
           repository: "ghcr.io/niko1221/strata"
-          tag: "0.2.24-rocm-gfx110x"
+          tag: "0.2.33-rocm-gfx110x"
           # Local patch applied while the image is built (templates/quartermaster/build/Containerfile.j2), not mounted:
           # sed makes the launcher serve on loopback (--access local) and keep its state in /data/strata. The build
           # checks the result with grep and stops when the text it replaces is gone, so no upstream_sha256 here.
@@ -315,11 +315,11 @@ releases:
     searxng:
       name: "searxng"
       repository: "docker.io/searxng/searxng"
-      tag: "2026.12.1-21ec6283b"
+      tag: "2026.12.16-8394d4f5b"
     openterminal:
       name: "openterminal"
       repository: "ghcr.io/open-webui/open-terminal"
-      tag: "0.18.9"
+      tag: "0.19.3"
     mcp:
       name: "mcp"
       repository: "docker.io/library/golang"
@@ -338,7 +338,7 @@ releases:
     openwebui:
       name: "openwebui"
       repository: "ghcr.io/open-webui/open-webui"
-      tag: "v0.13.5"
+      tag: "v0.14.1"
       # Local patch mounted over the image (roles/containers/templates/openwebui/library/loader.js): the empty hook every
       # page loads gets the Library row of the user menu. The playbook stops when the image's copy is no longer the
       # empty file (check-patches.yaml).
@@ -348,7 +348,7 @@ releases:
     sure:
       name: "sure"
       repository: "ghcr.io/we-promise/sure"
-      tag: "0.7.7"
+      tag: "2026.12.9"
     readur:
       name: "readur"
       repository: "ghcr.io/readur/readur"
@@ -360,4 +360,4 @@ releases:
     homepage:
       name: "homepage"
       repository: "docker.io/gethomepage/homepage"
-      tag: "v2.9.1"
+      tag: "v2.10.0"
